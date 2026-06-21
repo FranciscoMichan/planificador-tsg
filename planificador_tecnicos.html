@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planificador de Técnicos</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Arial,sans-serif;background:#f0f4f8;color:#1a202c;min-height:100vh}
+header{background:#1a56db;color:white;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.header-top{display:flex;align-items:center}
+.logo{padding:14px 20px;font-size:17px;font-weight:700;border-right:1px solid rgba(255,255,255,.15);white-space:nowrap}
+nav{display:flex}
+.nav-btn{padding:16px 20px;font-size:13px;font-weight:600;color:rgba(255,255,255,.7);cursor:pointer;border:none;border-bottom:3px solid transparent;background:none;transition:all .15s;white-space:nowrap}
+.nav-btn:hover{color:white;background:rgba(255,255,255,.08)}
+.nav-btn.active{color:white;border-bottom-color:white}
+main{max-width:1400px;margin:0 auto;padding:20px}
+.view{display:none}.view.active{display:block}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:white;border-radius:10px;padding:14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.07);border-left:4px solid #1a56db}
+.kpi.pend{border-left-color:#f59e0b}.kpi.prog{border-left-color:#3b82f6}.kpi.done{border-left-color:#10b981}.kpi.canc{border-left-color:#6b7280}
+.kpi label{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em}
+.kpi .val{font-size:24px;font-weight:700;color:#111827;margin-top:2px}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.toolbar select,.toolbar input[type=search]{padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none;background:white}
+.toolbar select:focus,.toolbar input:focus{border-color:#1a56db}
+.btn{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:all .15s}
+.btn-primary{background:#1a56db;color:white;border-color:#1a56db}.btn-primary:hover{background:#1648c5}
+.btn-sec{background:white;color:#374151;border-color:#d1d5db}.btn-sec:hover{background:#f9fafb}
+.btn-danger{background:#fee2e2;color:#991b1b;border-color:#fca5a5}.btn-danger:hover{background:#fecaca}
+.btn-sm{padding:5px 10px;font-size:12px}
+.table-wrap{background:white;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.07);overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:#f8fafc;padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;border-bottom:1px solid #e5e7eb;cursor:pointer;white-space:nowrap}
+thead th:hover{color:#1a56db}
+tbody tr{border-bottom:1px solid #f3f4f6;transition:background .1s}
+tbody tr:hover{background:#f8fafc}
+tbody td{padding:10px 14px;vertical-align:middle}
+.td-tecnico{font-weight:600;color:#111827}
+.td-sub{font-size:11px;color:#9ca3af}
+.row-acts{display:flex;gap:6px;flex-wrap:wrap}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px}
+.badge-pendiente{background:#fef3c7;color:#92400e}
+.badge-en-curso{background:#dbeafe;color:#1e40af}
+.badge-completada{background:#d1fae5;color:#065f46}
+.badge-cancelada{background:#f3f4f6;color:#6b7280}
+.empty{text-align:center;padding:48px 24px;color:#9ca3af}
+.empty .ico{font-size:40px;margin-bottom:10px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:white;border-radius:16px;padding:24px;width:100%;max-width:500px;box-shadow:0 20px 60px rgba(0,0,0,.2);max-height:90vh;overflow-y:auto}
+.modal h2{font-size:16px;font-weight:700;margin-bottom:20px;color:#111827}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:11px;font-weight:700;color:#374151;margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none;font-family:inherit;color:#111827}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:#1a56db;box-shadow:0 0 0 3px rgba(26,86,219,.1)}
+.form-group textarea{resize:vertical;min-height:65px}
+.autocomplete-wrap{position:relative}
+.autocomplete-list{position:absolute;top:100%;left:0;right:0;background:white;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:200;max-height:200px;overflow-y:auto;display:none}
+.autocomplete-list.open{display:block}
+.autocomplete-item{padding:8px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid #f3f4f6}
+.autocomplete-item:hover{background:#eff6ff;color:#1a56db}
+.autocomplete-item mark{background:none;color:#1a56db;font-weight:700}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid #e5e7eb}
+.week-nav{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.week-nav h2{font-size:15px;font-weight:700;color:#111827;flex:1;text-align:center}
+.week-nav button{width:34px;height:34px;border-radius:8px;border:1px solid #d1d5db;background:white;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.week-nav button:hover{background:#f0f4f8}
+.plan-wrap{background:white;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.07);overflow:auto}
+.plan-table{border-collapse:collapse;width:100%;min-width:900px;font-size:12px}
+.plan-table th{padding:10px 12px;text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;background:#f8fafc;border-bottom:2px solid #e5e7eb;white-space:nowrap}
+.col-tec{text-align:left!important;min-width:160px;position:sticky;left:0;z-index:2;background:#f8fafc!important}
+.plan-table td{border:1px solid #f0f0f0;vertical-align:top;padding:0;min-width:175px}
+.plan-table td.col-tec{position:sticky;left:0;background:white!important;z-index:1;padding:8px 12px;font-weight:600;border-right:2px solid #e5e7eb}
+.zona-small{font-size:10px;color:#9ca3af;font-weight:400}
+.day-cell{min-height:58px;padding:6px 6px 22px;cursor:pointer;position:relative;transition:background .1s}
+.day-cell:hover{background:#f0f6ff!important}
+.day-work{background:#f0f9ff}.day-vac{background:#fef9c3}.day-baj{background:#fee2e2}.day-lib{background:#f3f4f6}
+.dpill{font-size:11px;padding:3px 7px;border-radius:6px;line-height:1.4;word-break:break-word;margin-bottom:2px}
+.dpill-work{background:#dbeafe;color:#1e40af}.dpill-vac{background:#fef08a;color:#854d0e}
+.dpill-baj{background:#fecaca;color:#991b1b}.dpill-lib{background:#e5e7eb;color:#6b7280}
+.day-add-btn{position:absolute;bottom:4px;right:5px;width:18px;height:18px;border-radius:50%;background:#1a56db;color:white;font-size:14px;line-height:18px;text-align:center;opacity:0;transition:opacity .15s;cursor:pointer}
+.day-cell:hover .day-add-btn{opacity:1}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:800px){.admin-grid{grid-template-columns:1fr}}
+.admin-card{background:white;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.07);overflow:hidden;display:flex;flex-direction:column}
+.admin-card-hdr{padding:14px 18px;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;justify-content:space-between}
+.admin-card-hdr h3{font-size:14px;font-weight:700;color:#111827}
+.admin-card-hdr span{font-size:12px;color:#6b7280}
+.admin-search{padding:10px 14px;border-bottom:1px solid #f3f4f6}
+.admin-search input{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none}
+.admin-search input:focus{border-color:#1a56db}
+.admin-list{max-height:400px;overflow-y:auto;flex:1}
+.admin-item{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid #f3f4f6;font-size:13px}
+.admin-item:hover{background:#f8fafc}
+.admin-item .iname{flex:1;font-weight:500;color:#111827}
+.admin-item.inactivo .iname{color:#9ca3af;text-decoration:line-through}
+.zona-badge{font-size:11px;background:#eff6ff;color:#1e40af;padding:2px 7px;border-radius:10px}
+.tbtn{font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;cursor:pointer;border:none;white-space:nowrap}
+.tbtn.on{background:#d1fae5;color:#065f46}.tbtn.off{background:#fee2e2;color:#991b1b}
+.admin-add{padding:14px;border-top:2px solid #e5e7eb;background:#f8fafc}
+.admin-add .alabel{font-size:11px;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.admin-add .arow{display:flex;gap:8px;flex-wrap:wrap}
+.admin-add input,.admin-add select{flex:1;min-width:110px;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;outline:none}
+.admin-add input:focus,.admin-add select:focus{border-color:#1a56db}
+#toast{position:fixed;bottom:24px;right:24px;background:#111827;color:white;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9999}
+#toast.show{opacity:1}
+.msel{position:relative;display:inline-block}.msel-btn{padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;background:white;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:160px;justify-content:space-between}.msel-btn:hover{border-color:#1a56db}.msel-btn.active{border-color:#1a56db;background:#eff6ff;color:#1a56db}.msel-drop{display:none;position:absolute;top:calc(100% + 4px);left:0;background:white;border:1px solid #d1d5db;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:500;min-width:220px;padding:6px 0;max-height:280px;overflow-y:auto}.msel-drop.open{display:block}.msel-item{display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;font-size:13px;transition:background .1s}.msel-item:hover{background:#f0f6ff}.msel-item input[type=checkbox]{width:15px;height:15px;accent-color:#1a56db;cursor:pointer;flex-shrink:0}.msel-item label{cursor:pointer;flex:1;color:#111827}.msel-sep{height:1px;background:#f3f4f6;margin:4px 0}.msel-actions{display:flex;gap:6px;padding:8px 14px;border-top:1px solid #f3f4f6;margin-top:2px}.msel-actions button{flex:1;padding:5px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid #d1d5db;background:#f9fafb}.msel-actions button:hover{background:#e5e7eb}.slot-block{background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:10px;position:relative}.slot-num{font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}.slot-block .autocomplete-list{z-index:300}.dpill{position:relative;padding-right:18px!important}.dpill-drag{position:absolute;top:3px;right:3px;font-size:11px;color:rgba(0,0,0,.25);cursor:grab;line-height:1;user-select:none}.dpill-drag:hover{color:rgba(0,0,0,.6)}.day-cell.drop-ok{outline:2px dashed #1a56db;background:#e0eeff!important}.day-cell.drop-full{outline:2px dashed #ef4444;background:#fee2e2!important}.dpill.pill-drag{opacity:.3}.drag-handle{color:#9ca3af;font-size:16px;cursor:grab;padding:0 6px;user-select:none;flex-shrink:0}.drag-handle:hover{color:#1a56db}.admin-item.drag-over{border-top:2px solid #1a56db;background:#eff6ff}.admin-item.dragging{opacity:.35}</style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <div class="logo">🔧 Planificador Técnicos</div>
+    <nav>
+      <button class="nav-btn active" onclick="showView('tareas')">📋 Tareas</button>
+      <button class="nav-btn" onclick="showView('planificador')">📅 Planificador</button>
+      <button class="nav-btn" onclick="showView('admin')">⚙️ Administración</button>
+    </nav>
+  </div>
+</header>
+<div id="sp-loading" style="display:none;position:fixed;inset:0;background:rgba(255,255,255,.88);z-index:2000;align-items:center;justify-content:center;flex-direction:column;gap:14px">
+  <div style="width:40px;height:40px;border:4px solid #e5e7eb;border-top-color:#1a56db;border-radius:50%;animation:spin .8s linear infinite"></div>
+  <div style="font-size:14px;color:#374151;font-weight:600">Conectando con SharePoint…</div>
+</div>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+<main>
+
+<!-- ══ TAREAS ══ -->
+<div id="view-tareas" class="view active">
+  <div class="kpi-row">
+    <div class="kpi pend"><label>Pendientes</label><div class="val" id="k-pend">0</div></div>
+    <div class="kpi prog"><label>En curso</label><div class="val" id="k-prog">0</div></div>
+    <div class="kpi done"><label>Completadas</label><div class="val" id="k-done">0</div></div>
+    <div class="kpi canc"><label>Canceladas</label><div class="val" id="k-canc">0</div></div>
+    <div class="kpi"><label>Total</label><div class="val" id="k-tot">0</div></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn btn-primary" id="btn-nueva-tarea">+ Nueva tarea</button>
+    <div class="msel" id="msel-tec">
+      <button class="msel-btn" id="msel-tec-btn"><span id="msel-tec-label">Todos los técnicos</span><span>&#9660;</span></button>
+      <div class="msel-drop" id="msel-tec-drop">
+        <div class="msel-actions"><button onclick="mselAll('tec')">Todos</button><button onclick="mselNone('tec')">Ninguno</button></div>
+        <div class="msel-sep"></div>
+        <div id="msel-tec-items"></div>
+      </div>
+    </div>
+    <div class="msel" id="msel-est">
+      <button class="msel-btn" id="msel-est-btn"><span id="msel-est-label">Todos los estados</span><span>&#9660;</span></button>
+      <div class="msel-drop" id="msel-est-drop">
+        <div class="msel-actions"><button onclick="mselAll('est')">Todos</button><button onclick="mselNone('est')">Ninguno</button></div>
+        <div class="msel-sep"></div>
+        <div id="msel-est-items"></div>
+      </div>
+    </div>
+    <input type="search" id="fil-buscar" placeholder="🔍 Buscar…" oninput="renderTabla()" style="width:200px">
+    <button class="btn btn-sec" id="btn-csv" style="margin-left:auto">⬇️ Exportar CSV</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th onclick="sortBy('tecnico')">Técnico ↕</th>
+        <th onclick="sortBy('tarea')">Tarea / Estación ↕</th>
+        <th onclick="sortBy('fecha')">Fecha ↕</th>
+        <th onclick="sortBy('estado')">Estado ↕</th>
+        <th>Acciones</th>
+      </tr></thead>
+      <tbody id="tabla-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══ PLANIFICADOR ══ -->
+<div id="view-planificador" class="view">
+  <div class="week-nav">
+    <button id="btn-prev">&#8592;</button>
+    <h2 id="week-title"></h2>
+    <button id="btn-next">&#8594;</button>
+    <button class="btn btn-sec btn-sm" id="btn-hoy" style="margin-left:4px">Hoy</button>
+  </div>
+  <div class="plan-wrap"><table class="plan-table" id="plan-table"></table></div>
+</div>
+
+<!-- ══ ADMINISTRACIÓN ══ -->
+<div id="view-admin" class="view">
+  <div class="admin-grid">
+    <div class="admin-card">
+      <div class="admin-card-hdr"><h3>👷 Técnicos</h3><span id="tec-count"></span></div>
+      <div class="admin-search"><input type="search" id="tec-buscar" placeholder="🔍 Buscar técnico…" oninput="renderAdminTec()"></div>
+      <div class="admin-list" id="tec-list"></div>
+      <div class="admin-add">
+        <div class="alabel">Añadir técnico</div>
+        <div class="arow">
+          <input type="text" id="new-tec-nombre" placeholder="Nombre completo">
+          <select id="new-tec-zona">
+            <option value="">Zona…</option>
+            <option>Huelva</option><option>Sevilla</option><option>Cádiz</option>
+            <option>Málaga</option><option>Córdoba</option><option>Jaén</option>
+            <option>Granada</option><option>Almería</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="btn-add-tec">+ Añadir</button>
+        </div>
+      </div>
+    </div>
+    <div class="admin-card">
+      <div class="admin-card-hdr"><h3>⛽ Estaciones</h3><span id="est-count"></span></div>
+      <div class="admin-search"><input type="search" id="est-buscar" placeholder="🔍 Buscar estación…" oninput="renderAdminEst()"></div>
+      <div class="admin-list" id="est-list"></div>
+      <div class="admin-add">
+        <div class="alabel">Añadir estación</div>
+        <div class="arow">
+          <input type="text" id="new-est-nombre" placeholder="Nombre de la estación">
+          <button class="btn btn-primary btn-sm" id="btn-add-est">+ Añadir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- ══ MODAL TAREA ══ -->
+<div class="modal-bg" id="modal-tarea">
+  <div class="modal">
+    <h2 id="modal-titulo">Nueva tarea</h2>
+    <div class="form-group"><label>Técnico</label><select id="f-tecnico"><option value="">Selecciona…</option></select></div>
+    <div class="form-group"><label>Estación / Tarea</label>
+      <div class="autocomplete-wrap">
+        <input type="text" id="f-tarea" placeholder="Escribe para buscar estación…" autocomplete="off">
+        <div class="autocomplete-list" id="ac-tarea"></div>
+      </div>
+    </div>
+    <div class="form-group"><label>Notas</label><textarea id="f-notas" placeholder="Descripción del trabajo…"></textarea></div>
+    <div class="form-group"><label>Fecha planificada</label><input type="date" id="f-fecha"></div>
+    <div class="form-group"><label>Estado</label>
+      <select id="f-estado">
+        <option value="pendiente">Pendiente</option>
+        <option value="en-curso">En curso</option>
+        <option value="completada">Completada</option>
+        <option value="cancelada">Cancelada</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sec" id="btn-cancel-tarea">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save-tarea">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL CELDA ══ -->
+<div class="modal-bg" id="modal-celda">
+  <div class="modal" style="max-width:560px">
+    <h2 id="modal-celda-titulo">Asignar trabajo</h2>
+    <div class="form-group"><label>Estado del día</label>
+      <select id="c-tipo">
+        <option value="trabajo">Trabajo</option>
+        <option value="vacaciones">Vacaciones</option>
+        <option value="baja">Baja</option>
+        <option value="libre">Libre</option>
+      </select>
+    </div>
+    <div id="c-trabajo-fields">
+      <div id="c-tareas-slots"></div>
+      <div class="form-group"><label>¿Crear también como tarea pendiente?</label>
+        <select id="c-crear-tarea"><option value="no">No</option><option value="si">Sí, crear tareas pendientes</option></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="btn-limpiar-dia">🗑 Limpiar día</button>
+      <button class="btn btn-sec" id="btn-cancel-celda">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save-celda">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script>// ════════════════════════════════════════
+// SHAREPOINT REST API
+// ════════════════════════════════════════
+var SP_SITE = 'https://grouptsg.sharepoint.com/sites/TSGIBERICAANDALUCIA';
+var SP_API  = SP_SITE + '/_api/web/lists/getbytitle';
+var _digest = null;
+
+function getDigest() {
+  if (_digest) return Promise.resolve(_digest);
+  return fetch(SP_SITE + '/_api/contextinfo', {
+    method: 'POST', credentials: 'include',
+    headers: { 'Accept': 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose' }
+  }).then(function(r) { return r.json(); })
+    .then(function(d) { _digest = d.d.GetContextWebInformation.FormDigestValue; return _digest; });
+}
+function spGet(lista) {
+  return fetch(SP_API + "('" + lista + "')/items?$top=5000", {
+    credentials: 'include', headers: { 'Accept': 'application/json;odata=verbose' }
+  }).then(function(r) { return r.json(); }).then(function(d) { return d.d.results; });
+}
+function spPost(lista, datos) {
+  return getDigest().then(function(dig) {
+    return fetch(SP_API + "('" + lista + "')/items", {
+      method: 'POST', credentials: 'include',
+      headers: { 'Accept': 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose', 'X-RequestDigest': dig },
+      body: JSON.stringify(datos)
+    }).then(function(r) { return r.json(); });
+  });
+}
+function spPatch(lista, id, datos) {
+  return getDigest().then(function(dig) {
+    return fetch(SP_API + "('" + lista + "')/items(" + id + ")", {
+      method: 'POST', credentials: 'include',
+      headers: { 'Accept': 'application/json;odata=verbose', 'Content-Type': 'application/json;odata=verbose', 'X-RequestDigest': dig, 'X-HTTP-Method': 'MERGE', 'IF-MATCH': '*' },
+      body: JSON.stringify(datos)
+    });
+  });
+}
+function spDelete(lista, id) {
+  return getDigest().then(function(dig) {
+    return fetch(SP_API + "('" + lista + "')/items(" + id + ")", {
+      method: 'POST', credentials: 'include',
+      headers: { 'Accept': 'application/json;odata=verbose', 'X-RequestDigest': dig, 'X-HTTP-Method': 'DELETE', 'IF-MATCH': '*' }
+    });
+  });
+}
+function showLoading(v) { var e=document.getElementById('sp-loading'); if(e) e.style.display=v?'flex':'none'; }
+
+// ---- SP por entidad ----
+function saveTareasSP(t) {
+  var d={'__metadata':{'type':'SP.Data.TSG_x005f_TareasListItem'},'Title':t.tarea,'Tecnico':t.tecnico,'Notas':t.notas||'','FechaPlan':t.fecha||null,'Estado':t.estado};
+  return t._spId ? spPatch('TSG_Tareas',t._spId,d) : spPost('TSG_Tareas',d).then(function(r){t._spId=r.d.Id;t.id=String(r.d.Id);});
+}
+function deleteTareaSP(t) { return t._spId ? spDelete('TSG_Tareas',t._spId) : Promise.resolve(); }
+function saveCeldaSP(key, cell) {
+  var d={'__metadata':{'type':'SP.Data.TSG_x005f_PlanificacionListItem'},'Title':key,'CeldaKey':key,'Datos':JSON.stringify(cell)};
+  return cell._spId ? spPatch('TSG_Planificacion',cell._spId,{'__metadata':d.__metadata,'Datos':d.Datos})
+                    : spPost('TSG_Planificacion',d).then(function(r){if(planData[key])planData[key]._spId=r.d.Id;});
+}
+function deleteCeldaSP(key,spId) { return spId ? spDelete('TSG_Planificacion',spId) : Promise.resolve(); }
+function saveTecnicoSP(t) {
+  var d={'__metadata':{'type':'SP.Data.TSG_x005f_TecnicosListItem'},'Title':t.nombre,'Zona':t.zona||'','Activo':t.activo!==false};
+  return t._spId ? spPatch('TSG_Tecnicos',t._spId,d) : spPost('TSG_Tecnicos',d).then(function(r){t._spId=r.d.Id;});
+}
+function deleteTecnicoSP(t) { return t&&t._spId ? spDelete('TSG_Tecnicos',t._spId) : Promise.resolve(); }
+function saveEstacionSP(e) {
+  var n=typeof e==='string'?e:e.nombre, a=typeof e==='string'?true:e.activa!==false;
+  var d={'__metadata':{'type':'SP.Data.TSG_x005f_EstacionesListItem'},'Title':n,'Activa':a};
+  return e._spId ? spPatch('TSG_Estaciones',e._spId,d) : spPost('TSG_Estaciones',d).then(function(r){e._spId=r.d.Id;});
+}
+function deleteEstacionSP(e) { return e&&e._spId ? spDelete('TSG_Estaciones',e._spId) : Promise.resolve(); }
+
+
+// ══════════════════════════════════════════
+// DATOS
+// ══════════════════════════════════════════
+var TECNICOS_BASE = [{"nombre": "Ismael Perez Beas", "zona": "Huelva", "activo": true}, {"nombre": "Felix Medina Sánchez Malo", "zona": "Sevilla", "activo": true}, {"nombre": "Alejandro Ramos Diaz", "zona": "Sevilla", "activo": true}, {"nombre": "David Recio Sánchez", "zona": "Sevilla", "activo": true}, {"nombre": "Santiago Jimenez Martín", "zona": "Sevilla", "activo": true}, {"nombre": "Fernando Dominguez Barquero", "zona": "Sevilla", "activo": true}, {"nombre": "Antonio Rodriguez Rosales", "zona": "Sevilla", "activo": true}, {"nombre": "Alejandro Perez García", "zona": "Cádiz", "activo": true}, {"nombre": "Elisardo Contreras Benítez", "zona": "Cádiz", "activo": true}, {"nombre": "Ruben Arroyo Gómez", "zona": "Cádiz", "activo": true}, {"nombre": "David Martin Teniente", "zona": "Málaga", "activo": true}, {"nombre": "Marco Carbone", "zona": "Málaga", "activo": true}, {"nombre": "Jose Bueno Lara", "zona": "Málaga", "activo": true}, {"nombre": "Carlos Gomez Martín", "zona": "Málaga", "activo": true}, {"nombre": "Javier Iglesias González", "zona": "Málaga", "activo": true}, {"nombre": "David Priego Torres", "zona": "Córdoba", "activo": true}, {"nombre": "Jorge Hidalgo Salas", "zona": "Jaén", "activo": true}, {"nombre": "Daniel Morán López", "zona": "Granada", "activo": true}, {"nombre": "Julio Izquierdo Mendoza", "zona": "Almería", "activo": true}, {"nombre": "Lorenzo Doñas González", "zona": "Almería", "activo": true}, {"nombre": "Francisco Michan Quiónes", "zona": "", "activo": true}, {"nombre": "Xavi Sánchez Fernandez", "zona": "Granada", "activo": true}, {"nombre": "Reinaldo Mago Mora", "zona": "Granada", "activo": true}, {"nombre": "Pedro Jesús Llamas Sedanos", "zona": "Sevilla", "activo": true}, {"nombre": "Francisco José Neira Sevillano", "zona": "Sevilla", "activo": true}, {"nombre": "Jose Antonio Jorge", "zona": "Cádiz", "activo": true}, {"nombre": "Juan Antonio Arance", "zona": "Jaén", "activo": true}, {"nombre": "Antonio Caraballo Lobo", "zona": "Sevilla", "activo": true}, {"nombre": "Felipe Franco Visso", "zona": "Málaga", "activo": true}, {"nombre": "Samuel Continente Pulido", "zona": "Córdoba", "activo": true}, {"nombre": "Antonio García Chorat", "zona": "Cádiz", "activo": true}, {"nombre": "Eduardo Sánchez Balsera", "zona": "Granada", "activo": true}];
+var ESTACIONES_BASE = ["REPSOLGAS - 50148309 RENAC QUORUM (UBEDA)", "AGIP - CRUCE DOLAR (ZEMOS)", "AGIP - EL MAÑO - JOSE FRESNEDA", "AGIP - ENTRE VENTAS DE STA. ANA", "AGIP - LAROLES", "AGIP - NTRA. SRA. DEL ROSARIO", "AGLA - OCTANPLUS", "ALCAMP - ALMERIA", "ALCAMP - GRANADA", "ALCAMP - JEREZ DE LA FRONTERA", "ALCAMP - LINARES", "ALCAMP - MOTRIL", "ALCAMP - SEVILLA", "ANULADA", "ANULADO", "AS24 - ALBOLOTE MD", "AS24 - ALBOLOTE MI", "AVIA - LORA DE ESTEPA", "AVIA - UTRERA", "BALLENOIL - ALCALA DE GUADAIRA", "BALLENOIL - ALGECIRAS", "BALLENOIL - ARCOS", "BALLENOIL - BARBATE EL MOSQUITO", "BALLENOIL - BENALMADENA", "BALLENOIL - BENALMADENA II", "BALLENOIL - BOLLULLOS PAR CONDADO", "BALLENOIL - BORMUJOS", "BALLENOIL - CAMAS", "BALLENOIL - CANTILLANA", "BALLENOIL - CARMONA", "BALLENOIL - CARTAMA", "BALLENOIL - CARTAYA", "BALLENOIL - CHICLANA II", "BALLENOIL - CHICLANA III", "BALLENOIL - CHICLANA LA BARROSA", "BALLENOIL - CHIPIONA", "BALLENOIL - COIN", "BALLENOIL - CORIA DEL RIO", "BALLENOIL - DOS HERMANAS", "BALLENOIL - EL ARAHAL", "BALLENOIL - ESTEPONA", "BALLENOIL - ESTEPONA II", "BALLENOIL - FUENGIROLA", "BALLENOIL - JEREZ DE LA FRONTERA", "BALLENOIL - JEREZ V", "BALLENOIL - LA ALGABA", "BALLENOIL - LOS PALACIOS", "BALLENOIL - NERJA", "BALLENOIL - PALOS DE LA FRONTERA", "BALLENOIL - PILAS", "BALLENOIL - PUERTO DE SANTA MARIA", "BALLENOIL - ROTA", "BALLENOIL - SAN FERNANDO", "BALLENOIL - SAN FERNANDO II", "BALLENOIL - SAN LUCAR DE BARRAMEDA", "BALLENOIL - SAN LUCAR III", "BALLENOIL - TOMARES", "BALLENOIL - TORREBLANCA", "BALLENOIL - VELEZ MALAGA", "BALLENOIL - VISO DEL ALCOR", "BALLENOIL- SAN JOSE DE LA RINCONADA", "BLANCA - CARGO NIJAR", "BLANCA - LA ISLA JUVI NAZARENOS", "BLANCA - LIMASA HERMANAS BRONTE", "BLANCA - NUESTRO PADRE JESUS", "BLANCA - PETROL & GO PETROBAHIA", "BLANCO - AXARQUIA", "BLANCO - CAMPOADRA", "BLANCO - GRANASOL OGIJARES", "BLANCO - SUM. PETRO. LA LAGUNILLA", "BLANCO - VIRGEN DEL ROCIO S.L", "BLANCO - A 381", "BLANCO - ACEITES DEL GUADALQUIVIR", "BLANCO - ACONGASUR", "BLANCO - ACOTRAL", "BLANCO - ACOTRAL GUADIX", "BLANCO - ACOTRAL NUEVA", "BLANCO - AERIM", "BLANCO - AGLA", "BLANCO - AGRO SAN ISIDRO", "BLANCO - AGROLI Nª Sª DE LA CABEZA", "BLANCO - AGRUP TRANSP GIJON", "BLANCO - ALCAUNION TALLERES MONTIEL", "BLANCO - ALCOLEA", "BLANCO - ALMETIR", "BLANCO - ALQUILER D VEHICULO MOCAYO", "BLANCO - ALSA SEVILLA", "BLANCO - ALSINA GRAELLS SUR", "BLANCO - ALVAMAR", "BLANCO - AMAZON BASE SEVILLA", "BLANCO - AMBULANCIAS M. QUEVEDO", "BLANCO - AMBULANCIAS QUEVEDO", "BLANCO - ANDRES LOPEZ ZAFRA, S.L.", "BLANCO - ANGEL AGUAZA SALVADOR", "BLANCO - ANTONIO VILLANUEVA", "BLANCO - APARCAMIENTOS TRANSEGRA", "BLANCO - AREA DE SERVICIO MARQUESA", "BLANCO - ARENAS CAMACHO", "BLANCO - AS BOLLULLOS", "BLANCO - ASOC PROV AUTO-TAXI", "BLANCO - AUTO OIL ARANCIA", "BLANCO - AUTOBUSES HADU ALMANDRABA", "BLANCO - AUTOCARES MARCOS MUÑOZ", "BLANCO - AUTOFUEL EXPRESS", "BLANCO - AUTOFUEL GADITANO", "BLANCO - AUTOMOVILES PORTILLO", "BLANCO - AUTOPRAGXIS LAS MARISMAS", "BLANCO - AUTORECAMBIOS RICO, S.L.", "BLANCO - AUXINDE", "BLANCO - AZAHARA", "BLANCO - B Y G", "BLANCO - B Y G ALMERIA", "BLANCO - B Y G COOP. CAMPOEJIDO", "BLANCO - BAENA", "BLANCO - BAHIA DE CASARES", "BLANCO - BALLEN OIL GRANADA", "BLANCO - BALLEN OIL PULIANAS", "BLANCO - BALLENOIL CABEZAS SAN JUAN", "BLANCO - BARAZA", "BLANCO - BAZA MICROSTAT", "BLANCO - BAZA (MONOBRAS)", "BLANCO - BLEOIL", "BLANCO - BLEOIL II", "BLANCO - BYG", "BLANCO - CAMPIÑA", "BLANCO - CAMPO DE GIBRALTAR", "BLANCO - CAMPO EJIDO ALDEILLA", "BLANCO - CANILES", "BLANCO - CANTESA", "BLANCO - CARB Y SERV LA PALOMA", "BLANCO - CARBOTRANS S. COOP. ANDALU", "BLANCO - CARBURANTES AVICAN", "BLANCO - CARBURANTES EJIDO", "BLANCO - CARBURANTES INDALO", "BLANCO - CARBURANTES LA HISPANIDAD", "BLANCO - CARCHUNA LA PALMA", "BLANCO - CARRASQUILLA", "BLANCO - CASTILLO DE LAS GUARDAS", "BLANCO - CEPSA PANATA MARGEN 1", "BLANCO - CEPSA PANATA MARGEN 2", "BLANCO - CERAMICA LA ANDALUZA", "BLANCO - CHILLUEVAR", "BLANCO - CLH SEVILLA", "BLANCO - CLUB NAUTICO SAN JOSE", "BLANCO - COBA", "BLANCO - COBELLA", "BLANCO - COMBUSTIBLES CAÑADA ANCHA", "BLANCO - COMBUSTIBLES HERBI", "BLANCO - COMBUSTIBLES PADUL", "BLANCO - COMBUSTIBLES SANTA FE", "BLANCO - COMERCIAL CIA", "BLANCO - COMPAÑIA LOGISTICA ACOTRAL", "BLANCO - COMPETROL SOL", "BLANCO - CONST. NILA (ZEMOS)", "BLANCO - CONSUMOMAR S.C.A", "BLANCO - COOP. MARISMAS DE LEBRIJA", "BLANCO - COOP NTRA SRA DE LA CABEZA", "BLANCO - COOP OLIVARERA DE GUADIATO", "BLANCO - COOP SAGRADO CORAZON JESUS", "BLANCO - COOP. SAN ANTON", "BLANCO - COOP SAN FELIPE APOSTOL", "BLANCO - COOP. SAN SEBASTIAN BENALU", "BLANCO - COOP. SANTO TOMAS APOSTOL", "BLANCO - COOP. STA. Mª DEL AGUILA", "BLANCO - COOP. STA. MARIA AGUILA", "BLANCO - COOP STO TOMAS AVISOS 4714", "BLANCO - COOPERATIVA LA CARRERA", "BLANCO - COOPERATIVA LA PURISIMA", "BLANCO - COOPERATIVA LUCENA", "BLANCO - COOPERATIVA OLIJAYENA", "BLANCO - COOPERATIVA SAN BLAS", "BLANCO - COOPERATIVA SAN ISIDRO", "BLANCO - COOPERATIVA SAN ROQUE", "BLANCO - COOPERATIVA SANTA CLARA", "BLANCO - COP CAMPO S ANTONIO ABAD", "BLANCO - COPERATIVA CABASC", "BLANCO - CORIA", "BLANCO - COSTA DE NIJAR", "BLANCO - COSTA DEL ANDARAX", "BLANCO - COTRALUC", "BLANCO - CRUCE (NO USAR, USAR 4841)", "BLANCO - CUBILLAS", "BLANCO - CUESTA DEL ESPINO", "BLANCO - CULLAR VEGA, S.L.", "BLANCO - CUPACAR", "BLANCO - D&A TARIFA PETROL TRADING", "BLANCO - DAVIGON OIL", "BLANCO - DEIFONTES COP. SAN ISIDRO", "BLANCO - DIPUTACION", "BLANCO - DISTRIBUIDOR DE GASOLEO", "BLANCO - ECONOIL EL TOMILLAR", "BLANCO - EGOA", "BLANCO - EJIDO LUZ", "BLANCO - EL CARMEN (MADESE)", "BLANCO - EL EJIDO ANTONIO VILLANUEV", "BLANCO - EL GRANADAL (TOLI)", "BLANCO - EL GRUPO", "BLANCO - EL MAÑO (DENGRA-VILACAÑA)", "BLANCO - EL POLIGONO", "BLANCO - EL SALADILLO", "BLANCO - EL SALADILLO II DOS MARGEN", "BLANCO - EL VALLE Nº 10.899", "BLANCO - EL VISO", "BLANCO - EMED TARTESSUS", "BLANCO - EMT AUTOBUSES MALAGA", "BLANCO - ENERPLUS", "BLANCO - ENERPLUS BENAMEJI", "BLANCO - ENERPLUS LOS OLIVARES", "BLANCO - ENERPLUS MAIRENA DEL ALCOR", "BLANCO - ENERPLUS MIRASIERRA", "BLANCO - ENTABAN SEVILLA", "BLANCO - ES SANTA ISABEL ROQUETAS", "BLANCO - ESCUADRON VIGILANC AEREA 9", "BLANCO - ESPARTINAS", "BLANCO - EST. AUTOBUSES GRANADA", "BLANCO - EST.SERTV. TANA MADESE", "BLANCO - EUREKA 3", "BLANCO - EUROIL", "BLANCO - EUROPA I", "BLANCO - EUROPCAR", "BLANCO - EXPLOT. PETROL. TAPAL", "BLANCO - EXPLOTACION ACCITANAS RUIZ", "BLANCO - EXPLOTACION EL PELAO BAZA", "BLANCO - FCO. PEREZ RODRIGUEZ", "BLANCO - FERANTO", "BLANCO - FERTOAL (ZEMOS ELEC.).", "BLANCO - FILABRES", "BLANCO - FRANDAGAS", "BLANCO - FRIO ALMANZORA", "BLANCO - FRIO EJIDO", "BLANCO - FRIO EXPORT", "BLANCO - FRUTOS SECOS MAÑAN", "BLANCO - FUENTE DE LA SALUD", "BLANCO - FUENTEBRAVIA 2 PAZBORES", "BLANCO - GABRIEL FERNANDEZ ZEMOS", "BLANCO - GARAJE ESCAÑO MTNEZ. PRIGM", "BLANCO - GARCIDEN", "BLANCO - GARRIDO", "BLANCO - GARRIDO SANCHEZ 12.474", "BLANCO - GARRIMARTI, S.L.", "BLANCO - GAS ECO", "BLANCO - GAS MEDINA AZAHARA", "BLANCO - GASOCEN. GASOLEOS VALLECOR", "BLANCO - GASOCENTR LINEA CONCEPCION", "BLANCO - GASOCENTRO ATARFE", "BLANCO - GASOCENTRO FUEL ENERGY", "BLANCO - GASOCENTRO JAMILENA", "BLANCO - GASOCENTRO LOS PINOS", "BLANCO - GASOCENTRO UNOIL", "BLANCO - GASOLEOS DIMAGAS (ZEMOS)", "BLANCO - GASOLEOS MULHACEN RAMA", "BLANCO - GASOLINERA UNIVERSIDAD", "BLANCO - GENERAL DINAMICS", "BLANCO - GENIL OIL", "BLANCO - GESCARBUR,S.L", "BLANCO - GIN PUERTO DE INDIAS", "BLANCO - GOLDCAR AEROPUERTO MALAGA", "BLANCO - GOLDCAR RENTAL", "BLANCO - GOLF RESORT ALMERIMAR, S.L", "BLANCO - GORAFE MARIA HDEZ. ARENAS", "BLANCO - GORGON IMPORT & EXPORT", "BLANCO - GRANADAL ENERGY", "BLANCO - GRANASOL ARMILLA", "BLANCO - GRANASOL MARACENA", "BLANCO - GRANASOL SANTA FE", "BLANCO - GRUAS ALHAMBRA", "BLANCO - GRUAS MEDITERRANEO (ZEMOS)", "BLANCO - GRUAS VALERIANO MURSA", "BLANCO - GRUFESA", "BLANCO - GRUPO CORPOR. FARO (OILPA)", "BLANCO - GRUPO MAZO", "BLANCO - GUADAL GENIL", "BLANCO - GUADALCACIN", "BLANCO - HARINERA VILAFRANQUINA", "BLANCO - HAVI OSUNA", "BLANCO - HELIPUERTO POLICIA NACIONA", "BLANCO - HERNAN CORTES", "BLANCO - HERRADURA DEL SUR VITOGAS", "BLANCO - HIDROCARB EL MAMI (ADRA)", "BLANCO - HIDROCARBUROS ALCAUDETE", "BLANCO - HIDROCARBUROS ALHAURIN", "BLANCO - HIJOS DE MANUEL PLA, S.A.", "BLANCO - HOLCIM ESPAÑA S.A.", "BLANCO - HORMIGONES DOMINGO GIMENEZ", "BLANCO - HORMIGONES NEVADA", "BLANCO - IDS TRANSKAVILA", "BLANCO - ILATRA VILCHES", "BLANCO - ILITURGI", "BLANCO - ILITURGITANA SECADEROMAIZ", "BLANCO - INAGRA", "BLANCO - INGENIERIA AMBIEN GRANDINA", "BLANCO - INICIATIVAS RUMIAL", "BLANCO - INSTALACIONES PETROLIFERAS", "BLANCO - INTELEC", "BLANCO - ISEMASA", "BLANCO - ISOTANK IBERICA", "BLANCO - JACOTRANS SCA", "BLANCO - JAYENA MICROSTAT", "BLANCO - JUAN ESPINOSA E HIJOS, S.L", "BLANCO - JUAN FRANCISCO ARANDA", "BLANCO - JUAN FRANCISCO ARANDA S.L.", "BLANCO - KARLAVADO", "BLANCO - KAROIL CABURANTES, S.L.", "BLANCO - LA INMACULADA OIL-TRACK", "BLANCO - LA PARAITA GERENA", "BLANCO - LA PISCINA (es 124)", "BLANCO - LA PUEBLA DE D. FABRIQUE", "BLANCO - LA RABITA", "BLANCO - LA RECIPROCA", "BLANCO - LA REVUELTA", "BLANCO - LA TOMILLERA", "BLANCO - LA TRINIDAD", "BLANCO - LA UNION DE CHILLUEVAR", "BLANCO - LA VARIANTE", "BLANCO - LA VEGA", "BLANCO - LANJARON", "BLANCO - LAS CHIQUITAS", "BLANCO - LAS NIEVES MONOBRAS", "BLANCO - LAS NORIETAS", "BLANCO - LAS PALMERAS", "BLANCO - LAS TORRES", "BLANCO - LAS UVADAS", "BLANCO - LAVADERO ANTONIO BUENO", "BLANCO - LCH CHURRIANA", "BLANCO - LEMANS", "BLANCO - LEPE CARBURANTES S.L.", "BLANCO - LEPE PAZBORES", "BLANCO - LEVANTE ENERGY CENTER", "BLANCO - LICUAS", "BLANCO - LIMASA RUICES", "BLANCO - LIMASA TERMICA", "BLANCO - LISBONA OIL", "BLANCO - LOGISTIC.CAREHI CARBONEROS", "BLANCO - LOS HILILLOS", "BLANCO - LOS MILLARES", "BLANCO - LOS PEDROCHES", "BLANCO - LOS RIOS", "BLANCO - LOS VILLARES", "BLANCO - LOW COST LA MOVIL", "BLANCO - LUBRICANTES MARCOS", "BLANCO - MANUEL SALCEDO JIMENEZ", "BLANCO - MARIA AUXILIADORA", "BLANCO - MARIA HERNANDEZ ARENA", "BLANCO - MARINA MEDITERRANE DUQUESA", "BLANCO - MARISMILLAS MORA Y CIUDAD", "BLANCO - MARTINEZ PRIGMAN", "BLANCO - MATIAS COBO ROMERO", "BLANCO - MICHELIN", "BLANCO - MINAE", "BLANCO - MINIOIL MOTRIL", "BLANCO - MINIOIL OGIJARES", "BLANCO - MINIOIL PUENTE GENIL", "BLANCO - MIRA", "BLANCO - MIRADOR DE CAZORLA", "BLANCO - MIRASIERRA", "BLANCO - MONBUS SEVILLA", "BLANCO - MORILES", "BLANCO - NAVA S JUAN AVISOS EN 4245", "BLANCO - NIGUELAS", "BLANCO - NORIAS VILO", "BLANCO - NTRA SRA DE LA SALUD CEROR", "BLANCO - NTRA SRA DE LOS MILAGROS", "BLANCO - NTRA. SRA. DE LOS REMEDIOS", "BLANCO - NTRA. SRA. DEL OLIVO", "BLANCO - NTRA. SRA. DEL ROSARIO", "BLANCO - OARCE", "BLANCO - OBSERVATORIO CALAR ALTO", "BLANCO - OCTANOS", "BLANCO - OGICAÑAS", "BLANCO - OIL BAROL", "BLANCO - OLEOCAMPO", "BLANCO - OLIGEST 1 CLUB NAUTICO", "BLANCO - OPEN MATENIMIENTOS", "BLANCO - OREOIL SIEBLA II", "BLANCO - PACO CALCULA", "BLANCO - PALMONES", "BLANCO - PALOS Y SERRIN, S.A.", "BLANCO - PARAPANDA MONOBRAS", "BLANCO - PARKING SAN CRISTOBAL", "BLANCO - PARQUENAT", "BLANCO - PAZBORES FUENTEBRAVIA", "BLANCO - PEDRO MUÑOZ SANCHEZ Y MURC", "BLANCO - PEREA ATIENZA", "BLANCO - PESCADOS MONTALBAN, S.L.", "BLANCO - PETRO VELEZ PEDELAPE", "BLANCO - PETROAMARILLA SIGLO XXI", "BLANCO - PETROBEB", "BLANCO - PETRO&GO ESTEPONA", "BLANCO - PETRO&GO PUERTO REAL", "BLANCO - PETROIL QUEENSWAY", "BLANCO - PETROIL ROSIA", "BLANCO - PETROIL SUNDIAL-W. CHURCH", "BLANCO - PETROIL YACHT TERMINAL", "BLANCO - PETROL & GO CORDOBA", "BLANCO - PETROLEROS MIJAS", "BLANCO - PETROL&GO SANLUCAR BARRAME", "BLANCO - PETRONACHIL GRANADA", "BLANCO - PETRONACHIL SANTA FE", "BLANCO - PETROPUERTO LA PUNTILLA", "BLANCO - PETROSOL EXPRESS", "BLANCO - PETROUVE", "BLANCO - PINOMAR", "BLANCO - PLAINSUR", "BLANCO - POLIGONO BAEZA", "BLANCO - PRIMAFRIO HUELVA", "BLANCO - PUENTE GENAVE SANCHEZYMURC", "BLANCO - PUENTE MIRABUENO", "BLANCO - PUERTA DE MADRID", "BLANCO - PUERTO BARBATE", "BLANCO - PUERTO CABO PINO", "BLANCO - PUERTO CARRERO", "BLANCO - PUERTO DEPORTIVO AGUADULCE", "BLANCO - R. CLUB MARITIMO DE HUELVA", "BLANCO - RAMIBEN SOC. COOP. ANDAL", "BLANCO - REPSOL LORA DEL RIO", "BLANCO - RIOGORDILLO", "BLANCO - ROBER AUTOBUSES GRANADA", "BLANCO - RUY PERFUMERIAS", "BLANCO - RZ EXCAVACIONES OBRAS/SERV", "BLANCO - SADECO MONOBRAS", "BLANCO - SAMPEDETRANS S.L.", "BLANCO - SAN ANTONIO", "BLANCO - SAN EUSTAQUIO MONOBRAS", "BLANCO - SAN JOSE DE LA RINCONADA", "BLANCO - SAN JOSE JAEN PETROLEOS", "BLANCO - SAN JOSE ROQUE", "BLANCO - SAN MANUEL", "BLANCO - SAN MARCOS OJEDA Y OJEDA", "BLANCO - SAN REMO", "BLANCO - SANTA BARBARA POLVORA", "BLANCO - SANTA ELENA HNOS.G. FERRER", "BLANCO - SANTA ISABEL", "BLANCO - SANTA JULIA", "BLANCO - SANTA Mª POLO CLUB", "BLANCO - SANTA RUFINA", "BLANCO - SANTA URSULA", "BLANCO - SAT CONDADO DE HUELVA", "BLANCO - SAT NEXCON", "BLANCO - SC FUENTE DEL ROSAL", "BLANCO - S.C.A. CAMPO LA ESPERANZA", "BLANCO - SCA CRISTO DE LA SALUD", "BLANCO - S.C.A. JESUS DEL CAMINO", "BLANCO - S.C.A. LA LOPERANA", "BLANCO - SCA Nº SRA. DEL COLLADO", "BLANCO - SCA NTRA. SRA.DEL ROSARIO", "BLANCO - SCA OLIVARER JESUS NAZAREN", "BLANCO - SCA. SAN LABRADOR", "BLANCO - SCA SAN FRANCISCO MENGIBAR", "BLANCO - S.C.A. SAN ISIDRO", "BLANCO - SCA SAN ISIDRO", "BLANCO - SCA SAN JUAN D VILLARGORDO", "BLANCO - S.C.A. SAN JUAN DE LA CRUZ", "BLANCO - S.C.A. SAN SEBASTIAN", "BLANCO - SCA SAN VICENTE DE MOGON", "BLANCO - SCA SANTA ISABEL", "BLANCO - SCA SIERRA DE SAN PEDRO", "BLANCO - SCA SIERRA PANDERA", "BLANCO - S.C.A. TORREDONJIMENO", "BLANCO - S.C.A. TROPS", "BLANCO - SIXT JEREZ", "BLANCO - SIXT MALAGA", "BLANCO - SIXT SEVILLA", "BLANCO - SOC COOP JESUS GRAN PODER", "BLANCO - SOC COOP SAN PEDRO APOSTOL", "BLANCO - SOC COOPERATIVA SAN ISIDRO", "BLANCO - SUMIN ACIEN Y BARRANCOS", "BLANCO - SUMINISTROS UNIOLIVA", "BLANCO - TANGO CADIZ", "BLANCO - TARIFAOIL", "BLANCO - TARIFUEL (VITOGAS)", "BLANCO - TARTESSOS PUCHYC", "BLANCO - TAXI UNION", "BLANCO - TECNOPETROIL RC", "BLANCO - TELE RADIO TAXI", "BLANCO - TENGELMANN PLUS SUPERM", "BLANCO - TIBURON OIL", "BLANCO - TORRECARDENAS", "BLANCO - TRANS PETROL ANTAS", "BLANCO - TRANSGENERALIFE", "BLANCO - TRANSI V", "BLANCO - TRANSP. PEREZ CASQUET", "BLANCO - TRANSP Y EXC VALLE DEL SOL", "BLANCO - TRANSPONIENTE ALMERIACARGO", "BLANCO - TRANSPORTES CEREZUELA", "BLANCO - TRANSPORTES FERNANDEZ", "BLANCO - TRANSPORTES JEREZ", "BLANCO - TRANSPORTES LOS AMARILLOS", "BLANCO - TRANSPORTES PEREZ CASQUET", "BLANCO - TRANSPORTES VIBATRANS", "BLANCO - TTES. J.M. NAVARRETE ZEMOS", "BLANCO - TUSSAM NUEVAS INSTALACIONE", "BLANCO - TUVA.S.C.A.", "BLANCO - ULTRAMAR MALAGA", "BLANCO - URBANOIL BAILEN", "BLANCO - URBASER", "BLANCO - U.S. SEGUROIL", "BLANCO - U.T.E. PONIENTE ALMERIENSE", "BLANCO - UTRECAR", "BLANCO - V.A.J.J. JURADO", "BLANCO - VALERO Y ALARCON", "BLANCO - VEGA DE CANTILLANA", "BLANCO - VEGAS DEL GENIL", "BLANCO - VENTA DEL PERAL", "BLANCO - VENTA EL EMPALME", "BLANCO - VICAR CAMP", "BLANCO - VILCHES AVISOS EN 4.965", "BLANCO - VILLA BLANCA", "BLANCO - VIRGEN DE LA CABEZA", "BLANCO - VIRGEN DE LA PEÑA", "BLANCO - VIRGEN DE LAS NIEVES", "BLANCO - VIRGEN MISERICORDIA TORREP", "BLANCO - VISTA SERVICIOS LOGISTICA", "BLANCO - VITOGAS EL ROMPERIZO", "BLANCO - VITOGAS PETROSOL", "BLANCO - VITOGAS ZACATIN", "BLANCO - XPO LOGISTICS SEVILLA", "BLANCO - YARA SAN LUCAS", "BLANCO - ZEMOS", "BLANCO - ZEMOS AGRIGEST SIGLO XXI", "BLANCO - ZEMOS ROCIANA", "BLANCO - ZUNINO RACING S.L", "BLANCO - 10716 JUAN VALENCIA SL", "BLANCO -BAHIACASARES METER EN 4.563", "BOYACA - BAILEN", "BP - AERODROMO DE MARBELLA", "BP - AEROPUERTO CORDOBA", "BP - AGUADULCE", "BP - A.I. LA CALA DE MIJAS", "BP - AIDA", "BP - ALCALA REAL", "BP - ALCUJESA", "BP - ALHAURIN", "BP - ALJARSILLA", "BP - ANLOVAR", "BP - ARROYO ALCARAYON", "BP - AYAMONTE", "BP - A92 CORTIJO LA RED", "BP - BAELO ALCALA DE GUADAIRA", "BP - BAEZA", "BP - BAILEN", "BP - BATEVILLA POLIG. ALAMEDA", "BP - BEAS DISAGON", "BP - BENAZAHAR", "BP - BENCIR", "BP - BORMUJOS ALJAROIL, S.L.", "BP - BUJALMORO", "BP - CAMPILLOS SAN RAFAEL", "BP - CAMPO HERMOSO", "BP - CANAL CAMPILLO", "BP - CAPITULACIONES SANTA FE", "BP - CARBONERAS", "BP - CARTAMA", "BP - CASTELL DE FERRO", "BP - CAYETANO DEL TORO", "BP - CHURRIANA DE LA VEGA", "BP - CHURRIANA DUPLICADA", "BP - CIRCUITO", "BP - CIUDAD BAZA (ZEMOS ELEC.).", "BP - CONIL II DIREC. CADIZ", "BP - CONIL I DIREC. ALGECIRAS", "BP - CROSS", "BP - CUBILLAS", "BP - DOS HERMANAS I COAR", "BP - EFESO", "BP - EL ARCO", "BP - EL ARCO NERJA", "BP - EL BARRERO", "BP - EL CASTILLO", "BP - EL COLORADO", "BP - EL COLOSO", "BP - EL FONTANAL", "BP - EL FRESNO", "BP - EL HIGUERON", "BP - EL OLIVO", "BP - EL PUERTO", "BP - EL ROMPEDIZO", "BP - EL TOMILLAR", "BP - ENTRENUCLEOS", "BP - ESPARTINAS II ANULADA", "BP - ESTADIO", "BP - FERRER MOLINA CRISAN", "BP - FLORIDA", "BP - FRANCISCO RODRIGUEZ", "BP - FUENTES ANDALUCIA", "BP - GOR", "BP - GUARROMAN CAMIONES", "BP - GUARROMAN TURISMOS", "BP - HACIENDA GUADALUPE-MANILVA", "BP - HEREDEROS SALVADOR REINA", "BP - HERMANOS ORTA", "BP - HUETOR TAJAR", "BP - ILLORA", "BP - INGLECOR, S.L.", "BP - JEREZ CIRCUNVALACION", "BP - JESUS NAZARENO CARMEN E HIJOS", "BP - JOSE MARIA LOPEZ", "BP - JULITE TRUCKSTOP", "BP - JUNCARIL", "BP - LA ALPUJARRA ORGIVA", "BP - LA ALPUJARRA UGIJAR", "BP - LA AURORA", "BP - LA MINA", "BP - LA PAZ ROALBA", "BP - LA PEÑITA", "BP - LA PEÑITA ANTONIA RUEDA TORRES", "BP - LA PEÑITA CADIZ", "BP - LA PEÑITA SAN ISIDRO", "BP - LA RABIDA", "BP - LA RIOLA", "BP - LA TORRE", "BP - LA TROCHA", "BP - LA VENTILLA", "BP - LAS CUMBRES", "BP - LAS ERAS", "BP - LAS GABIAS", "BP - LAS VEGAS", "BP - LORA DE ESTEPA", "BP - LORA DEL RIO ALAMO", "BP - LOS BOMBEROS", "BP - LOS CAMPILLOS", "BP - LOS PALACIOS", "BP - LOS PARTIDORES", "BP - LOS PINOS - DISAGON", "BP - LOS PINOS DE RONDA (EL ABOGAO)", "BP - MATA DE ALCALA LOS ARCOS", "BP - MATALLANA", "BP - MEDINA SIDONIA", "BP - Nª SEÑORA DEL CARMEN", "BP - NIJAR", "BP - NUESTRA SEÑORA DE LOS REYES", "BP - NUESTRA SEÑORA DE OLIVA", "BP - NUEVO MARTOS", "BP - OGIPLATA, S.L.", "BP - OLULA", "BP - PARQUE LOS PRINCIPES", "BP - PEDRO ABAD", "BP - PETROGENIL", "BP - PINOS PUENTE", "BP - PMOIL ARMILLA", "BP - PUERTA DEL SOL UBEDA", "BP - PUERTA MAGINA", "BP - PUERTO DE ALGECIRAS", "BP - PUNTA UMBRIA", "BP - QUESADA ELICHE", "BP - QUESADA SAN ANDRES", "BP - REVEPETROL B&G ALMERIA", "BP - ROALBA", "BP - RUTA DEL TORO", "BP - SAN GONZALO", "BP - SAN ISIDRO", "BP - SAN JAVIER (NO USAR)", "BP - SAN JERONIMO", "BP - SAN JOSE ALBOX", "BP - SAN LAZARO", "BP - SAN PABLO", "BP - SANTA ELENA PUERTA ANDALUC", "BP - SANTA JUSTA", "BP - SANTA MARIA DEL AGUILA", "BP - SIEBLA - ESTACION ANULADA", "BP - SU EMINENCIA", "BP - TARAMBANA", "BP - TORRE DEL MAR", "BP - TRES PROVINCIAS", "BP - TRIGUEROS", "BP - UBRIQUE KOTEGAS", "BP - UNIVERSIDAD", "BP - UNIVERSIDAD MALAGA 61398", "BP - VALDICIO", "BP - VEGA DE CENES", "BP - VENTA DEL PERAL I", "BP - VENTA DEL PERAL II", "BP - VENTA DEL POBRE", "BP - VENTA DEL POBRE REVEPETROL", "BP - VENTAS TOMAS", "BP - VERA", "BP - VILLAMARTIN", "BP - VISTAZUL", "BP - YARA LAS CUMBRES", "BP - ZALAMEA DISAGON", "BP - 4 OLIVOS", "BP - 60025 SIERRA ALHAMILLA", "BP - 60109 LA VICTORIA", "BP - 60110 ANTONIO MATEOS BELTRAN", "BP - 60155 RUDISA SALOBREÑA", "BP - 60156 AUTOPISTA", "BP - 60167 SIERRA NEVADA", "BP - 60225 CERRO LARGO", "BP - 60228 LOS JARDINES DEL BURGO", "BP - 60229 EL TEJAR", "BP - 60233 CIUDAD JARDIN", "BP - 60235 CENTRO FUENGIROLA", "BP - 60238 LA VEGA ANTEQUERA", "BP - 60239 LAS CHAPAS", "BP - 60283 SANTA Mº DEL ALCOR", "BP - 60286 GALISES II", "BP - 60288 NTRA. SRA. DE VALME", "BP - 60294 MISAN GASOLINERA", "BP - 60376 SUSPIRO DEL MORO", "BP - 60378 SAN FERNANDO", "BP - 60379 LA BAHIA", "BP - 60385 LAS MEDRANAS", "BP - 60393 AVENIDA JUAN CARLOS I", "BP - 60406 PINOS II", "BP - 60416 SANLUCAR AVENIDA", "BP - 60424 RUDISA PUERTO", "BP - 60436 ZONA FRANCA", "BP - 60440 CAMINO SUAREZ", "BP - 60455 URBISUR", "BP - 60460 LOJA MANZANIL", "BP - 60461 MARACENA", "BP - 60463 RINCON DE LA VICTORIA", "BP - 60466 EL RINCONCILLO", "BP - 60471 A-49 PILAS", "BP - 60472 BAHIA SUR", "BP - 60473 SANLUCAR BONANZA", "BP - 60474 LA PALMERA", "BP - 60476 LOJA MIRADOR", "BP - 60477 SANTIPONCE", "BP - 60479 TIVOLI", "BP - 60482 JOY MARBELLA", "BP - 60483 PUERTO STA. MARIA", "BP - 60494 ESPERANZA", "BP - 60495 LINARES", "BP - 60503 CARBUMIL, S.L. GERGAL", "BP - 60511 ARCOS DE LA FRONTERA", "BP - 60530 A.I. LA VEGA DE MIJAS", "BP - 60600 PUENTE DE MELILLA", "BP - 60602 EL POLIGONO", "BP - 60625 AEROPUERTO DE MALAGA", "BP - 60627 ALMERIA-MONTSERRAT", "BP - 60648 OJEN", "BP - 60657 ARCO MARBELLA", "BP - 60671 LA REAL SANTA FE", "BP - 60781 ANTEQUERA", "BP - 60806 QUESADA", "BP - 60838 RAMBLA INIESTA", "BP - 60863 SAN BLAS", "BP - 60872 NESTOR / VICAR", "BP - 60877 GENERAL ASTILLEROS", "BP - 60897 CHENCHO JUN", "BP - 60898 SAN FERNANDO CALLE REAL", "BP - 60907 LOS BARREROS", "BP - 60941 MESON VEINTIUNO", "BP - 60953 RIO GRANDE", "BP - 60954 VIATOR", "BP - 60969 EL MOLINO", "BP - 61066 ALHENDIN OTURA", "BP - 61071 RIO MONACHIL", "BP - 61130 MONDA", "BP - 61161 LA ZUBIA", "BP - 61168 ALFACAR", "BP - 61169 CC RINCON DE LA VICTORIA", "BP - 61173 TEATINOS", "BP - 61174 ANERMO ROALBA II", "BP - 61200 ALMUÑECAR ESSA", "BP - 61201 LOS VISOS", "BP - 61227 VIA PARK", "BP - 61247 HINOJOS - NAGAROIL", "BP - 61318 PULIANAS", "BP - 61321 ISRECE", "BP - 61322 CRISTOBAL COLON", "BP - 61328 LOS ALAMOS", "BP - 61341 VEGA DEL REY", "BP - 61350 RIO PADRON", "BP - 61379 EL FLORIN", "BP - 61381 RUDISA MOTRIL", "BP - 61399 ARAHAL", "BP - 61400 LA MONTERA", "BP - 61419 GUADALHORCE", "BP - 61420 TORROX", "BP - 61432 CADIZ", "BP - 61441 AVDA. CARTAGENA", "BP - 61446 PALMA DEL RIO", "BP - 61452 VENTA BARTOLO", "BP - 61456 LAS SALINAS", "BP - 61459 GREENPETROLEUM ATARFE", "BP - 61463 VILLANUEVA MALAGA", "BP - 61474 PALOMARES", "BP - 61481 LOS PASTORES", "BP - 61486 ANTASGAS", "BP - 61492 LA SUERTE DE CHONI", "BP - 61499 CABO DE GATA", "BP - 61505 ROTA", "BP - 61521 AZNALCAZAR", "BP - 61557 MATALASCAÑAS", "BP - 61558 CHAUCHINA MARINETTO", "BP - 61561 HERBI", "BP - 61562 RIO SAN PEDRO", "BP - 61613 GUADIX NORTE", "BP - 61614 CANALIEGA", "BP - 61618 RIO FARDES", "BP - 61644 ESPARFUEL", "BP - 61645 PUENTE LA BANDA", "BP - 61646 SIUROT", "BP - 61651 A-45 SAN JAVIER", "BP - 61660 CUADREJON I (DIR. CADIZ)", "BP - 61661 CUADREJON II", "BP - 61664 CARRANZA", "BP - 61665 MIRAMAR BENALMADENA", "BP - 61675 RONDA", "BP - 61677 ROQUETAS", "BP - 61685 CALONGE", "BP- GUADIX SUR", "BP 60162 HEREDEROS DE JOSE PORTILLO", "BP 61609 JODAR", "BP-61523 DOS HERMANAS II", "CAMPSA - CR CONIL EL COLORADO 5411", "CAMPSA - ALAMEDA MOTOR", "CAMPSA - ALCALA D GUADAIRA 13279", "CAMPSA - BANUS", "CAMPSA - CARCABUEY MONOBRAS", "CAMPSA - CR BAEZA Nº 33233", "CAMPSA - CR BAILEN Nº 33439", "CAMPSA - CR CARTUJA Nº 13412", "CAMPSA - CR DEIFONTES Nº 15487", "CAMPSA - CR EL ROMPIDO Nº 12070", "CAMPSA - CR ESTEPONA Nº 33.074", "CAMPSA - CR LINARES Nº 33.626", "CAMPSA - CR MAIRENA I MD Nº 15.725", "CAMPSA - CR MAIRENA II MI Nº 96606", "CAMPSA - CR NERJA Nº 13.397", "CAMPSA - CR POTROS LA CAMPANA 7.234", "CAMPSA - CR TOP150 BERMEJALES 96536", "CAMPSA - CR TOP150 MONTSIERRA 96238", "CAMPSA - CR VALENCINA Nº 12.299", "CAMPSA - CRESPO NIETO Nº6761", "CAMPSA - EL MAMI Nº 96.290", "CAMPSA - EMILIO MUÑOZ E HIJOS 96155", "CAMPSA - GASOLEOS NOVA", "CAMPSA - GUADALHORCENº 33.773", "CAMPSA - HIJ DESIDERIO ROMERO 12382", "CAMPSA - HUERTA DEL ROSARIO 12273", "CAMPSA - HUETOR SANTILLAN", "CAMPSA - JAYPA, S.L.", "CAMPSA - LA BARCA", "CAMPSA - LAS COPAS N 33.059", "CAMPSA - LOS ARCOS Nº 34.304", "CAMPSA - MALAGA GUADALMEDINA", "CAMPSA - MANUEL ALCANTARA", "CAMPSA - NTRA SRA SOLEDAD", "CAMPSA - NTRA. SRA. DE PRESENTACION", "CAMPSA - NUEVA TORRE MAR 96543", "CAMPSA - NUEVAS COPAS 96.603", "CAMPSA - OJEN 33.627", "CAMPSA - PLAZA BEJINES", "CAMPSA - PUERTO LOPE 31137", "CAMPSA - PUNTA UMBRIA Nº 96.213", "CAMPSA - RECOGIDAS Nº 4.439", "CAMPSA - ROQUETAS", "CAMPSA - RP ASTIGI IBERIA 33028", "CAMPSA - RP COLMENAR Nº 33.807", "CAMPSA - RP DOMIN JABALQUINTO 34034", "CAMPSA - RP GUADALHORCE Nº 33778", "CAMPSA - RP GUILLENA PUEBLO 13.030", "CAMPSA - RP HIDROCARBUROS MAMI33243", "CAMPSA - RP JEREZ 33.020", "CAMPSA - RP LA ALGABA 34339", "CAMPSA - RP LA CARLOTA Nº 96.052", "CAMPSA - RP LA GRANJA Nº 15.746", "CAMPSA - RP LINARES-BAEZA 34.541", "CAMPSA - RP LOS ALAMOS II 96.614", "CAMPSA - RP MARACENA 34.072", "CAMPSA - RP RAMBAR SALOBREÑA 12946", "CAMPSA - RP SAN BENITO 33.442", "CAMPSA - RP SAN CARLOS II 96608", "CAMPSA - RP SAN CARLOS MI Nº 34.264", "CAMPSA - RP SAN FERNANDO 12096", "CAMPSA - RP SANTO DOMINGO Nº 12421", "CAMPSA - RP SECTOR SUR 33.510", "CAMPSA - RP VERA Nº 33.460", "CAMPSA - RP VICAR Nº 33.835", "CAMPSA - RP VILLA DEL RIO Nº 11.821", "CAMPSA - RP 13081 AREA DE GOR", "CAMPSA - SAN ANTON", "CAMPSA - SAN LUCAR", "CAMPSA - SANTA ANA DE LA JANDA", "CAMPSA - SEVILLA Nº 34.622", "CAMPSA - VICTORIA Nº 33.593", "CAMPSA - VILLAREJO", "CAMPSA - 96.490 NO METER AVISOS", "CAMPSA -CR TOP150 VALDEZORRAS 34633", "CAMPSA- RP DIGACAR MONTIELA Nº6.533", "CARREF - ALAMEDA MALAGA I", "CARREF - ALGECIRAS I LOS BARRIOS", "CARREF - ALGECIRAS LAS PALOMAS", "CARREF - ALMERIA", "CARREF - ANDUJAR", "CARREF - ARCOS DE LA FRONTERA", "CARREF - BAENA", "CARREF - BENALMADENA", "CARREF - CAMAS", "CARREF - CARTAYA", "CARREF - COSTASOL MIJAS", "CARREF - ECIJA", "CARREF - EL PASEO", "CARREF - GRAN SUR - LA LINEA", "CARREF - HUELVA", "CARREF - JAEN", "CARREF - JEREZ NORTE", "CARREF - JEREZ SUR", "CARREF - LOS PATIOS", "CARREF - LUCENA", "CARREF - MIJAS MIRAMAR FUENGIROLA", "CARREF - MONTEQUINTO", "CARREF - PALMA DEL CONDADO", "CARREF - PUENTE GENIL", "CARREF - PULIANAS", "CARREF - SEVILLA DOS HERMANAS", "CARREF - SEVILLA I", "CARREF - SEVILLA II AVISOS EN 4.553", "CARREF - SEVILLA II SJ AZNALFARACHE", "CARREF - SEVILLA III MACARENA", "CARREF - STA. JULIANA GRANADA", "CARREF - SUPECO SAN GINES", "CARREF - UBEDA", "CARREF - ZAHIRA", "CARREF-COSTASOL ESTEPONA (CANCELADA", "CARREFOUR - ANTEQUERA", "CARREFOUR - BAHIA SUR", "CARREFOUR - CONIL EL COLORADO", "CARREFOUR - ROQUETAS", "CARREFOUR - TORREMOLINOS", "CAZALLA I Y II", "CEPSA - AGUILAR LOS ANGELES 11339", "CEPSA - ANDUJAR II", "CEPSA - ARCHIDONA", "CEPSA - ASA 1 MARBELLA", "CEPSA - ASTIGI", "CEPSA - ATLAS CAÑONERO DATO", "CEPSA - ATLAS CEUTA", "CEPSA - ATLAS COLON", "CEPSA - ATLAS GARCIA CABRELLES", "CEPSA - ATLAS HIPICA", "CEPSA - ATLAS MONUMENTAL", "CEPSA - BARBATE", "CEPSA - BOLLULLOS PAZBORES", "CEPSA - CALYPSO", "CEPSA - CAMINO LOS TARANJALES", "CEPSA - CURRO VARGAS", "CEPSA - EL MIRADOR HNOS. MAESTRE", "CEPSA - EL OLIVO", "CEPSA - EL PUNTO", "CEPSA - EL RONQUILLO", "CEPSA - ESTEPONA", "CEPSA - FREILA Nº 11.109", "CEPSA - GAS ESK", "CEPSA - GAS NOR HUELVA GAS, S.L.", "CEPSA - GAS QUESADA", "CEPSA - GIBRALTAR", "CEPSA - GOMEZ BACETE, S.L.", "CEPSA - HNOS. CORTES RUBIO", "CEPSA - HNOS. GONSALO B&G ALMERIA", "CEPSA - JAEN DE PETROLEOS", "CEPSA - JUAN DIAZ", "CEPSA - JUCALEX", "CEPSA - LA PONDEROSA MD", "CEPSA - LA PONDEROSA MI", "CEPSA - LA RETAMA", "CEPSA - LAS BODEGAS", "CEPSA - LAS CANTERAS", "CEPSA - LAS LOMAS", "CEPSA - LAS SALINAS", "CEPSA - LOS REMEDIOS", "CEPSA - MADESE VILLAROSA", "CEPSA - MARIA AUXILIADORA", "CEPSA - MARTIN", "CEPSA - MEDITERRANEO SURTIAL", "CEPSA - MONTECARMELO", "CEPSA - MONTILLA Nº 15.146", "CEPSA - MUCHO MOTRIL", "CEPSA - NIEBLA", "CEPSA - NTRA. SRA. DE LA PALMA", "MANTENIMIENTO", "CEPSA - POSTE VILLANUEVA Nº 5.148", "CEPSA - PUERTO PARAISO", "CEPSA - PUESTO DE LOS MONOS", "CEPSA - RAFAEL VEGA VERA (PIRAVE)", "CEPSA - SAN MIGUEL", "CEPSA - SAN PEDRO ASA 2", "CEPSA - SAN RAFAEL", "CEPSA - SAN RAFAEL ARCANGEL", "CEPSA - SANTA URSULA", "CEPSA - SIERRA MAGINA", "CEPSA - TALLERES SAN JORGE", "CEPSA - TITANIC", "CEPSA - TORREMOLINOS", "CEPSA - U.S. AGRUPACION TAXIS", "CEPSA - VIRGEN DE LOS MILAGROS", "CETEL - PREFAVIAL", "DISA - CHURRIANA", "DISA - CIUDAD DEL TAXI ALMERIA", "DISA - DELPUERTO", "DISA - EL VADILLO", "DISA - GESA - EL QUEMA", "DISA - GESA - LA ISLA", "DISA - GESA - VISTAGIRALDA", "DISA - GESA - VISTAZUL", "... (truncated at 1000 rows)"];
+
+var TECNICOS = [];
+var ESTACIONES = [];
+var tareas = [];
+var planData = {};
+var sortCol = 'fecha', sortAsc = true;
+var editId = null;
+var celdaCtx = null;
+var semanaOffset = 0;
+
+// ══════════════════════════════════════════
+// UTILIDADES
+// ══════════════════════════════════════════
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function save() {
+  localStorage.setItem('tareas', JSON.stringify(tareas));
+  localStorage.setItem('planData', JSON.stringify(planData));
+  localStorage.setItem('tecnicos', JSON.stringify(TECNICOS));
+  localStorage.setItem('estaciones', JSON.stringify(ESTACIONES));
+}
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function() { t.classList.remove('show'); }, 2200);
+}
+
+function fmtFecha(d) {
+  if (!d) return '—';
+  var p = d.split('-');
+  return p[2] + '/' + p[1] + '/' + p[0];
+}
+
+function dateKey(d) { return d.toISOString().slice(0, 10); }
+
+function getLunes(offset) {
+  var hoy = new Date();
+  var dia = hoy.getDay();
+  var diff = dia === 0 ? -6 : 1 - dia;
+  var lunes = new Date(hoy);
+  lunes.setDate(hoy.getDate() + diff + offset * 7);
+  return lunes;
+}
+
+function estNombre(e) { return typeof e === 'string' ? e : e.nombre; }
+function estActiva(e) { return typeof e === 'string' ? true : e.activa !== false; }
+function tecActivo(t) { return t.activo !== false; }
+
+// ══════════════════════════════════════════
+// INICIALIZACIÓN
+// ══════════════════════════════════════════
+function initDatos() {
+  showLoading(true);
+  Promise.all([spGet('TSG_Tecnicos'),spGet('TSG_Estaciones'),spGet('TSG_Tareas'),spGet('TSG_Planificacion')])
+  .then(function(res) {
+    var st=res[0],se=res[1],sts=res[2],sp=res[3];
+    TECNICOS   = st.length  ? st.map(function(t){return{_spId:t.Id,nombre:t.Title,zona:t.Zona||'',activo:t.Activo!==false};})
+                            : TECNICOS_BASE.map(function(t){return Object.assign({},t,{activo:true});});
+    ESTACIONES = se.length  ? se.map(function(e){return{_spId:e.Id,nombre:e.Title,activa:e.Activa!==false};})
+                            : ESTACIONES_BASE.slice();
+    tareas     = sts.map(function(t){return{id:String(t.Id),_spId:t.Id,tecnico:t.Tecnico||'',tarea:t.Title||'',notas:t.Notas||'',fecha:t.FechaPlan||'',estado:t.Estado||'pendiente'};});
+    planData   = {};
+    sp.forEach(function(p){if(p.CeldaKey){try{planData[p.CeldaKey]=JSON.parse(p.Datos);planData[p.CeldaKey]._spId=p.Id;}catch(e){}}});
+    showLoading(false); initFiltros(); renderTabla();
+  }).catch(function(err) {
+    console.error('SP:', err); showLoading(false);
+    TECNICOS   = JSON.parse(localStorage.getItem('tecnicos')||'null')||TECNICOS_BASE.map(function(t){return Object.assign({},t,{activo:true});});
+    ESTACIONES = JSON.parse(localStorage.getItem('estaciones')||'null')||ESTACIONES_BASE.slice();
+    tareas     = JSON.parse(localStorage.getItem('tareas')||'[]');
+    planData   = JSON.parse(localStorage.getItem('planData')||'{}');
+    initFiltros(); renderTabla(); toast('⚠️ Modo offline');
+  });
+}
+
+// ── MULTI-SELECT FILTROS ──
+var filTecnicos = [];  // vacío = todos
+var filEstados  = [];  // vacío = todos
+var ESTADOS_LIST = [
+  { val: 'pendiente',  label: 'Pendiente' },
+  { val: 'en-curso',   label: 'En curso' },
+  { val: 'completada', label: 'Completada' },
+  { val: 'cancelada',  label: 'Cancelada' }
+];
+
+function initFiltros() {
+  // Select del formulario de tarea
+  var selForm = document.getElementById('f-tecnico');
+  while (selForm.options.length > 1) selForm.remove(1);
+  TECNICOS.filter(tecActivo).forEach(function(t) {
+    var txt = t.nombre + (t.zona ? ' (' + t.zona + ')' : '');
+    selForm.appendChild(new Option(txt, t.nombre));
+  });
+  // Construir checkboxes técnicos
+  buildMselTec();
+  // Construir checkboxes estados (solo 1 vez)
+  var estItems = document.getElementById('msel-est-items');
+  if (!estItems.hasChildNodes()) {
+    ESTADOS_LIST.forEach(function(e) {
+      estItems.appendChild(makeMselItem('est', e.val, e.label));
+    });
+  }
+  // Cerrar al clicar fuera
+  document.addEventListener('click', function(ev) {
+    if (!ev.target.closest('.msel')) closeMsels();
+  });
+}
+
+function buildMselTec() {
+  var cont = document.getElementById('msel-tec-items');
+  cont.innerHTML = '';
+  TECNICOS.filter(tecActivo).forEach(function(t) {
+    cont.appendChild(makeMselItem('tec', t.nombre, t.nombre + (t.zona ? ' (' + t.zona + ')' : '')));
+  });
+  updateMselLabel('tec');
+}
+
+function makeMselItem(type, val, label) {
+  var div = document.createElement('div');
+  div.className = 'msel-item';
+  var cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.id = 'cb-' + type + '-' + val.replace(/\s/g,'_');
+  cb.value = val;
+  cb.checked = true; // por defecto todos seleccionados
+  cb.addEventListener('change', function() {
+    var arr = type === 'tec' ? filTecnicos : filEstados;
+    if (this.checked) {
+      var i = arr.indexOf(val); if (i >= 0) arr.splice(i, 1); // quitar de exclusión
+    } else {
+      if (arr.indexOf(val) < 0) arr.push(val); // añadir a exclusión
+    }
+    updateMselLabel(type);
+    renderTabla();
+  });
+  var lbl = document.createElement('label');
+  lbl.htmlFor = cb.id;
+  lbl.textContent = label;
+  div.appendChild(cb);
+  div.appendChild(lbl);
+  return div;
+}
+
+function toggleMsel(type) {
+  var drop = document.getElementById('msel-' + type + '-drop');
+  var other = type === 'tec' ? 'est' : 'tec';
+  document.getElementById('msel-' + other + '-drop').classList.remove('open');
+  drop.classList.toggle('open');
+}
+
+function closeMsels() {
+  document.querySelectorAll('.msel-drop').forEach(function(d) { d.classList.remove('open'); });
+}
+
+function mselAll(type) {
+  var arr = type === 'tec' ? filTecnicos : filEstados;
+  arr.length = 0;
+  document.querySelectorAll('#msel-' + type + '-items input[type=checkbox]').forEach(function(cb) { cb.checked = true; });
+  updateMselLabel(type);
+  renderTabla();
+}
+
+function mselNone(type) {
+  var arr = type === 'tec' ? filTecnicos : filEstados;
+  arr.length = 0;
+  document.querySelectorAll('#msel-' + type + '-items input[type=checkbox]').forEach(function(cb) {
+    cb.checked = false;
+    if (arr.indexOf(cb.value) < 0) arr.push(cb.value);
+  });
+  updateMselLabel(type);
+  renderTabla();
+}
+
+function updateMselLabel(type) {
+  var arr   = type === 'tec' ? filTecnicos : filEstados;
+  var total = document.querySelectorAll('#msel-' + type + '-items input[type=checkbox]').length;
+  var sel   = total - arr.length;
+  var btn   = document.getElementById('msel-' + type + '-btn');
+  var lbl   = document.getElementById('msel-' + type + '-label');
+  if (arr.length === 0) {
+    lbl.textContent = type === 'tec' ? 'Todos los técnicos' : 'Todos los estados';
+    btn.classList.remove('active');
+  } else if (sel === 0) {
+    lbl.textContent = 'Ninguno seleccionado';
+    btn.classList.add('active');
+  } else {
+    lbl.textContent = sel + ' de ' + total + ' seleccionados';
+    btn.classList.add('active');
+  }
+}
+
+// ══════════════════════════════════════════
+// NAVEGACIÓN
+// ══════════════════════════════════════════
+function showView(v) {
+  document.querySelectorAll('.view').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(function(b, i) {
+    var views = ['tareas', 'planificador', 'admin'];
+    b.classList.toggle('active', views[i] === v);
+  });
+  if (v === 'planificador') renderPlan();
+  if (v === 'admin') { renderAdminTec(); renderAdminEst(); }
+}
+
+// ══════════════════════════════════════════
+// AUTOCOMPLETE
+// ══════════════════════════════════════════
+function buildAC(q, listId, inputId) {
+  var list = document.getElementById(listId);
+  if (!q || q.length < 2) { list.classList.remove('open'); return; }
+  var ql = q.toLowerCase();
+  var res = ESTACIONES.filter(function(e) {
+    return estActiva(e) && estNombre(e).toLowerCase().indexOf(ql) >= 0;
+  }).slice(0, 12);
+  if (!res.length) { list.classList.remove('open'); return; }
+  list.innerHTML = '';
+  res.forEach(function(e) {
+    var nombre = estNombre(e);
+    var div = document.createElement('div');
+    div.className = 'autocomplete-item';
+    var re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+    div.innerHTML = nombre.replace(re, '<mark>$1</mark>');
+    div.addEventListener('click', function() {
+      document.getElementById(inputId).value = nombre;
+      list.classList.remove('open');
+    });
+    list.appendChild(div);
+  });
+  list.classList.add('open');
+}
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.autocomplete-wrap')) {
+    document.querySelectorAll('.autocomplete-list').forEach(function(l) { l.classList.remove('open'); });
+  }
+});
+
+// ══════════════════════════════════════════
+// KPIs
+// ══════════════════════════════════════════
+function updateKPIs() {
+  var cnt = { pendiente: 0, 'en-curso': 0, completada: 0, cancelada: 0 };
+  tareas.forEach(function(t) { if (cnt[t.estado] !== undefined) cnt[t.estado]++; });
+  document.getElementById('k-pend').textContent = cnt.pendiente;
+  document.getElementById('k-prog').textContent = cnt['en-curso'];
+  document.getElementById('k-done').textContent = cnt.completada;
+  document.getElementById('k-canc').textContent = cnt.cancelada;
+  document.getElementById('k-tot').textContent = tareas.length;
+}
+
+// ══════════════════════════════════════════
+// TABLA TAREAS
+// ══════════════════════════════════════════
+var LABELS = { pendiente: 'Pendiente', 'en-curso': 'En curso', completada: 'Completada', cancelada: 'Cancelada' };
+
+function renderTabla() {
+  var filQ = document.getElementById('fil-buscar').value.toLowerCase();
+  var lista = tareas.filter(function(t) {
+    if (filTecnicos.length && filTecnicos.indexOf(t.tecnico) >= 0) return false;
+    if (filEstados.length  && filEstados.indexOf(t.estado)   >= 0) return false;
+    if (filQ && (t.tarea + ' ' + t.tecnico + ' ' + (t.notas || '')).toLowerCase().indexOf(filQ) < 0) return false;
+    return true;
+  });
+  lista.sort(function(a, b) {
+    var va = (a[sortCol] || '').toString(), vb = (b[sortCol] || '').toString();
+    return sortAsc ? va.localeCompare(vb, 'es') : vb.localeCompare(va, 'es');
+  });
+  var tb = document.getElementById('tabla-body');
+  tb.innerHTML = '';
+  if (!lista.length) {
+    tb.innerHTML = '<tr><td colspan="5"><div class="empty"><div class="ico">📋</div><p>No hay tareas</p></div></td></tr>';
+    updateKPIs(); return;
+  }
+  lista.forEach(function(t) {
+    var tec = TECNICOS.find(function(x) { return x.nombre === t.tecnico; }) || { zona: '' };
+    var tr = document.createElement('tr');
+    // Botones con data attributes para evitar escape de comillas
+    tr.innerHTML =
+      '<td class="td-tecnico">' + t.tecnico + '<div class="td-sub">' + (tec.zona || '') + '</div></td>' +
+      '<td><b>' + t.tarea + '</b>' + (t.notas ? '<br><span class="td-sub">' + t.notas + '</span>' : '') + '</td>' +
+      '<td style="white-space:nowrap">' + fmtFecha(t.fecha) + '</td>' +
+      '<td><span class="badge badge-' + t.estado + '">' + LABELS[t.estado] + '</span></td>' +
+      '<td><div class="row-acts">' +
+        '<button class="btn btn-sec btn-sm" data-edit="' + t.id + '">✏️ Editar</button>' +
+        '<select class="btn btn-sec btn-sm" data-estado-id="' + t.id + '">' +
+          '<option value="">Estado…</option>' +
+          '<option value="pendiente">Pendiente</option>' +
+          '<option value="en-curso">En curso</option>' +
+          '<option value="completada">Completada</option>' +
+          '<option value="cancelada">Cancelada</option>' +
+        '</select>' +
+        '<button class="btn btn-danger btn-sm" data-del="' + t.id + '">🗑</button>' +
+      '</div></td>';
+    tb.appendChild(tr);
+  });
+  updateKPIs();
+}
+
+function sortBy(col) {
+  if (sortCol === col) sortAsc = !sortAsc; else { sortCol = col; sortAsc = true; }
+  renderTabla();
+}
+
+// Delegación de eventos en tabla
+document.getElementById('tabla-body').addEventListener('click', function(e) {
+  var btn = e.target.closest('[data-edit]');
+  if (btn) { editarTarea(btn.dataset.edit); return; }
+  var del = e.target.closest('[data-del]');
+  if (del) { borrarTarea(del.dataset.del); }
+});
+document.getElementById('tabla-body').addEventListener('change', function(e) {
+  var sel = e.target.closest('[data-estado-id]');
+  if (sel && sel.value) {
+    cambiarEstado(sel.dataset.estadoId, sel.value);
+    sel.selectedIndex = 0;
+  }
+});
+
+// ══════════════════════════════════════════
+// MODAL TAREA
+// ══════════════════════════════════════════
+function abrirModalTarea(id) {
+  editId = id || null;
+  document.getElementById('modal-titulo').textContent = id ? 'Editar tarea' : 'Nueva tarea';
+  if (id) {
+    var t = tareas.find(function(x) { return x.id === id; });
+    document.getElementById('f-tecnico').value = t.tecnico;
+    document.getElementById('f-tarea').value = t.tarea;
+    document.getElementById('f-notas').value = t.notas || '';
+    document.getElementById('f-fecha').value = t.fecha || '';
+    document.getElementById('f-estado').value = t.estado;
+  } else {
+    document.getElementById('f-tecnico').selectedIndex = 0;
+    document.getElementById('f-tarea').value = '';
+    document.getElementById('f-notas').value = '';
+    document.getElementById('f-fecha').value = '';
+    document.getElementById('f-estado').value = 'pendiente';
+  }
+  document.getElementById('ac-tarea').classList.remove('open');
+  document.getElementById('modal-tarea').classList.add('open');
+}
+
+function editarTarea(id) { abrirModalTarea(id); }
+
+function guardarTarea() {
+  var tec = document.getElementById('f-tecnico').value;
+  var tar = document.getElementById('f-tarea').value.trim();
+  if (!tec || !tar) { alert('El técnico y la tarea son obligatorios.'); return; }
+  var obj = {
+    id: editId || uid(), tecnico: tec, tarea: tar,
+    notas: document.getElementById('f-notas').value.trim(),
+    fecha: document.getElementById('f-fecha').value,
+    estado: document.getElementById('f-estado').value
+  };
+  if (editId) {
+    var i = tareas.findIndex(function(x) { return x.id === editId; });
+    tareas[i] = obj;
+  } else {
+    tareas.push(obj);
+  }
+  sincronizarConPlan(obj);
+  save(); saveTareasSP(obj).then(function(){cerrarModal('modal-tarea');renderTabla();toast(editId?'✅ Tarea actualizada':'✅ Tarea creada');}).catch(function(){cerrarModal('modal-tarea');renderTabla();toast('✅ Guardado');});
+}
+
+function borrarTarea(id) {
+  if (!confirm('¿Eliminar esta tarea?')) return;
+  tareas = tareas.filter(function(t) { return t.id !== id; });
+  save(); renderTabla(); toast('🗑 Tarea eliminada');
+}
+
+function cambiarEstado(id, estado) {
+  var t = tareas.find(function(x) { return x.id === id; });
+  if (!t) return;
+  t.estado = estado;
+  sincronizarConPlan(t);
+  save(); saveTareasSP(t).catch(function(){}); renderTabla(); toast('✅ Estado actualizado');
+}
+
+// ══════════════════════════════════════════
+// SINCRONIZAR TAREA → PLAN
+// ══════════════════════════════════════════
+function sincronizarConPlan(t) {
+  if (t.estado !== 'en-curso' || !t.fecha) return;
+  var ti = TECNICOS.findIndex(function(x) { return x.nombre === t.tecnico; });
+  if (ti < 0) return;
+  var key = ti + '_' + t.fecha;
+  var cell = planData[key] || {};
+  var tareas3 = cell.tareas ? cell.tareas.slice() : (cell.tarea ? [{ tarea: cell.tarea, notas: cell.notas || '' }] : []);
+  // Añadir si no existe ya y hay hueco
+  var yaExiste = tareas3.some(function(x) { return x.tarea === t.tarea; });
+  if (!yaExiste && tareas3.length < 3) tareas3.push({ tarea: t.tarea, notas: t.notas || '' });
+  planData[key] = { tipo: 'trabajo', tareas: tareas3, tarea: tareas3[0].tarea, notas: tareas3[0].notas };
+}
+
+// ══════════════════════════════════════════
+// EXPORTAR CSV
+// ══════════════════════════════════════════
+function exportarCSV() {
+  var rows = [['Técnico', 'Zona', 'Tarea', 'Notas', 'Fecha', 'Estado'].join(',')];
+  tareas.forEach(function(t) {
+    var z = TECNICOS.find(function(x) { return x.nombre === t.tecnico; });
+    rows.push([t.tecnico, z ? z.zona : '', t.tarea, t.notas || '', fmtFecha(t.fecha), t.estado]
+      .map(function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','));
+  });
+  var blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tareas.csv';
+  a.click();
+}
+
+// ══════════════════════════════════════════
+// PLANIFICADOR SEMANAL
+// ══════════════════════════════════════════
+function renderPlan() {
+  var lunes = getLunes(semanaOffset);
+  var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+  var fechas = [];
+  for (var i = 0; i < 5; i++) {
+    var d = new Date(lunes); d.setDate(lunes.getDate() + i); fechas.push(d);
+  }
+  var hoyKey = dateKey(new Date());
+  var fmt2 = function(d) { return d.getDate() + '/' + (d.getMonth() + 1); };
+  var mes = lunes.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  document.getElementById('week-title').textContent =
+    'Semana del ' + fmt2(fechas[0]) + ' al ' + fmt2(fechas[4]) + ' · ' + mes.charAt(0).toUpperCase() + mes.slice(1);
+
+  var tbl = document.getElementById('plan-table');
+  var html = '<thead><tr><th class="col-tec">Técnico</th>';
+  fechas.forEach(function(d, i) {
+    var isHoy = dateKey(d) === hoyKey;
+    html += '<th' + (isHoy ? ' style="background:#fffbeb;color:#92400e"' : '') + '>' +
+      DIAS[i] + '<br><span style="font-weight:400;font-size:10px">' + fmt2(d) + '</span></th>';
+  });
+  html += '</tr></thead><tbody>';
+
+  TECNICOS.filter(tecActivo).forEach(function(tec, ti) {
+    // ti real en el array TECNICOS
+    var tiReal = TECNICOS.indexOf(tec);
+    html += '<tr><td class="col-tec">' + tec.nombre + '<div class="zona-small">' + (tec.zona || '') + '</div></td>';
+    fechas.forEach(function(d) {
+      var key = dateKey(d);
+      var cellKey = tiReal + '_' + key;
+      var cell = planData[cellKey];
+      var isHoy = key === hoyKey;
+      var bg = isHoy ? 'background:#fffde7;' : '';
+      var cls = 'day-cell', inner = '';
+      if (cell) {
+        if (cell.tipo === 'vacaciones') { cls += ' day-vac'; inner = '<div class="dpill dpill-vac">🌴 Vacaciones</div>'; }
+        else if (cell.tipo === 'baja')  { cls += ' day-baj'; inner = '<div class="dpill dpill-baj">🤒 Baja</div>'; }
+        else if (cell.tipo === 'libre') { cls += ' day-lib'; inner = '<div class="dpill dpill-lib">Libre</div>'; }
+        else if (cell.tareas && cell.tareas.length) {
+          cls += ' day-work';
+          inner = cell.tareas.map(function(t, pidx) {
+            return '<div class="dpill dpill-work" draggable="true"' +
+              ' data-ti="' + tiReal + '" data-key="' + key + '" data-tidx="' + pidx + '">' +
+              (cell.tareas.length > 1 ? '<span style="opacity:.5;font-size:9px">' + (pidx+1) + '. </span>' : '') +
+              t.tarea + (t.notas ? '<br><span style="opacity:.6;font-size:10px">' + t.notas + '</span>' : '') +
+              '<span class="dpill-drag">&#8942;</span>' +
+              '</div>';
+          }).join('');
+        } else if (cell.tarea) {
+          cls += ' day-work';
+          inner = '<div class="dpill dpill-work" draggable="true"' +
+            ' data-ti="' + tiReal + '" data-key="' + key + '" data-tidx="0">' +
+            cell.tarea + (cell.notas ? '<br><span style="opacity:.6;font-size:10px">' + cell.notas + '</span>' : '') +
+            '<span class="dpill-drag">&#8942;</span>' +
+            '</div>';
+        }
+      }
+      html += '<td style="' + bg + '"><div class="' + cls + '" data-ti="' + tiReal + '" data-key="' + key + '">' +
+        inner + '<span class="day-add-btn">+</span></div></td>';
+    });
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+var _pds = null; // plan drag source {ti,key,tidx}
+
+document.getElementById('plan-table').addEventListener('click', function(e) {
+  if (e.target.closest('.dpill-drag')) return; // no abrir modal al clicar handle
+  var cell = e.target.closest('.day-cell');
+  if (cell && !e.target.closest('.dpill[draggable]')) abrirCelda(parseInt(cell.dataset.ti), cell.dataset.key);
+});
+
+document.getElementById('plan-table').addEventListener('dragstart', function(e) {
+  var pill = e.target.closest('.dpill[draggable]');
+  if (!pill) return;
+  _pds = { ti: parseInt(pill.dataset.ti), key: pill.dataset.key, tidx: parseInt(pill.dataset.tidx) };
+  pill.classList.add('pill-drag');
+  e.dataTransfer.effectAllowed = 'move';
+  e.stopPropagation();
+});
+
+document.getElementById('plan-table').addEventListener('dragend', function(e) {
+  var pill = e.target.closest('.dpill');
+  if (pill) pill.classList.remove('pill-drag');
+  document.querySelectorAll('.day-cell').forEach(function(c) { c.classList.remove('drop-ok','drop-full'); });
+});
+
+document.getElementById('plan-table').addEventListener('dragover', function(e) {
+  if (!_pds) return;
+  var cell = e.target.closest('.day-cell');
+  if (!cell) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelectorAll('.day-cell').forEach(function(c) { c.classList.remove('drop-ok','drop-full'); });
+  var ti = parseInt(cell.dataset.ti), key = cell.dataset.key;
+  if (ti === _pds.ti && key === _pds.key) return;
+  var dest = planData[ti + '_' + key];
+  var dLen = dest ? (dest.tareas ? dest.tareas.length : (dest.tarea ? 1 : 0)) : 0;
+  cell.classList.add(dLen >= 3 ? 'drop-full' : 'drop-ok');
+  e.dataTransfer.dropEffect = 'move';
+});
+
+document.getElementById('plan-table').addEventListener('dragleave', function(e) {
+  var cell = e.target.closest('.day-cell');
+  if (cell) { cell.classList.remove('drop-ok','drop-full'); }
+});
+
+document.getElementById('plan-table').addEventListener('drop', function(e) {
+  var cell = e.target.closest('.day-cell');
+  if (!cell || !_pds) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelectorAll('.day-cell').forEach(function(c) { c.classList.remove('drop-ok','drop-full'); });
+
+  var toTi = parseInt(cell.dataset.ti), toKey = cell.dataset.key;
+  if (toTi === _pds.ti && toKey === _pds.key) { _pds = null; return; }
+
+  // Origen
+  var fromCK = _pds.ti + '_' + _pds.key;
+  var fromCell = planData[fromCK] || {};
+  var fromArr = fromCell.tareas ? fromCell.tareas.slice()
+    : (fromCell.tarea ? [{ tarea: fromCell.tarea, notas: fromCell.notas||'' }] : []);
+  var moved = fromArr[_pds.tidx];
+  if (!moved) { _pds = null; return; }
+
+  // Destino
+  var toCK = toTi + '_' + toKey;
+  var toCell2 = planData[toCK] || {};
+  var toArr = toCell2.tareas ? toCell2.tareas.slice()
+    : (toCell2.tarea ? [{ tarea: toCell2.tarea, notas: toCell2.notas||'' }] : []);
+
+  if (toArr.length >= 3) { toast('⚠️ Esa celda ya tiene 3 tareas'); _pds = null; return; }
+
+  // Quitar del origen
+  fromArr.splice(_pds.tidx, 1);
+  if (fromArr.length) {
+    planData[fromCK] = { tipo: fromCell.tipo||'trabajo', tareas: fromArr, tarea: fromArr[0].tarea, notas: fromArr[0].notas };
+  } else {
+    delete planData[fromCK];
+  }
+
+  // Añadir al destino
+  toArr.push(moved);
+  planData[toCK] = { tipo: toCell2.tipo||'trabajo', tareas: toArr, tarea: toArr[0].tarea, notas: toArr[0].notas };
+
+  // Actualizar tareas[] — cambio de técnico y/o fecha
+  var fromTecNombre = TECNICOS[_pds.ti] ? TECNICOS[_pds.ti].nombre : null;
+  var toTecNombre   = TECNICOS[toTi]    ? TECNICOS[toTi].nombre    : null;
+  if (fromTecNombre && toTecNombre) {
+    tareas.forEach(function(t) {
+      if (t.tecnico === fromTecNombre && t.tarea === moved.tarea && t.fecha === _pds.key) {
+        t.tecnico = toTecNombre;
+        t.fecha   = toKey;
+      }
+    });
+  }
+
+  _pds = null;
+  save();
+  if(planData[fromCK]) saveCeldaSP(fromCK,planData[fromCK]).catch(function(){});
+  saveCeldaSP(toCK,planData[toCK]).catch(function(){});
+  renderPlan(); renderTabla();
+  toast('✅ Tarea movida');
+});
+
+function abrirCelda(ti, key) {
+  celdaCtx = { ti: ti, key: key };
+  var tec = TECNICOS[ti];
+  var d = new Date(key + 'T12:00:00');
+  var DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  document.getElementById('modal-celda-titulo').textContent =
+    tec.nombre + ' · ' + DIAS[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1);
+  var cell = planData[ti + '_' + key] || {};
+  document.getElementById('c-tipo').value = cell.tipo || 'trabajo';
+  document.getElementById('c-crear-tarea').value = 'no';
+  // Cargar hasta 3 tareas guardadas
+  var tareas3 = cell.tareas || [];
+  // Compatibilidad con formato anterior (tarea/notas simples)
+  if (!tareas3.length && cell.tarea) tareas3 = [{ tarea: cell.tarea, notas: cell.notas || '' }];
+  renderSlots(tareas3);
+  toggleCeldaFields();
+  document.getElementById('modal-celda').classList.add('open');
+}
+
+function toggleCeldaFields() {
+  var v = document.getElementById('c-tipo').value;
+  document.getElementById('c-trabajo-fields').style.display = v === 'trabajo' ? 'block' : 'none';
+}
+
+function renderSlots(tareas3) {
+  var container = document.getElementById('c-tareas-slots');
+  container.innerHTML = '';
+  for (var s = 0; s < 3; s++) {
+    var t = tareas3[s] || { tarea: '', notas: '' };
+    var block = document.createElement('div');
+    block.className = 'slot-block';
+    block.innerHTML =
+      '<div class="slot-num">Tarea ' + (s+1) + (s===0?' (principal)':'') + '</div>' +
+      '<div class="form-group" style="margin-bottom:8px"><label>Estación / Tarea</label>' +
+        '<div class="autocomplete-wrap">' +
+          '<input type="text" id="c-tarea-' + s + '" value="' + t.tarea.replace(/"/g,'&quot;') + '" placeholder="Escribe para buscar estación…" autocomplete="off">' +
+          '<div class="autocomplete-list" id="ac-celda-' + s + '"></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="form-group" style="margin-bottom:0"><label>Notas</label>' +
+        '<textarea id="c-notas-' + s + '" style="min-height:44px">' + t.notas + '</textarea>' +
+      '</div>';
+    container.appendChild(block);
+    (function(idx) {
+      document.getElementById('c-tarea-' + idx).addEventListener('input', function() {
+        buildAC(this.value, 'ac-celda-' + idx, 'c-tarea-' + idx);
+      });
+    })(s);
+  }
+}
+
+function guardarCelda() {
+  if (!celdaCtx) return;
+  var tipo = document.getElementById('c-tipo').value;
+  var crearTarea = document.getElementById('c-crear-tarea').value === 'si';
+  var tareas3 = [];
+  for (var s = 0; s < 3; s++) {
+    var inp = document.getElementById('c-tarea-' + s);
+    var not = document.getElementById('c-notas-' + s);
+    if (inp && inp.value.trim()) {
+      tareas3.push({ tarea: inp.value.trim(), notas: not ? not.value.trim() : '' });
+    }
+  }
+  // Guardar celda: tipo + array de tareas + primera tarea en campo legacy para compatibilidad
+  var cellData = { tipo: tipo, tareas: tareas3 };
+  if (tareas3.length) { cellData.tarea = tareas3[0].tarea; cellData.notas = tareas3[0].notas; }
+  planData[celdaCtx.ti + '_' + celdaCtx.key] = cellData;
+  // Crear tareas pendientes si se solicita
+  if (tipo === 'trabajo' && crearTarea) {
+    tareas3.forEach(function(t) {
+      tareas.push({ id: uid(), tecnico: TECNICOS[celdaCtx.ti].nombre, tarea: t.tarea, notas: t.notas, fecha: celdaCtx.key, estado: 'pendiente' });
+    });
+  }
+  var _ck2=celdaCtx.ti+'_'+celdaCtx.key; save(); saveCeldaSP(_ck2,planData[_ck2]).catch(function(){}); cerrarModal('modal-celda'); renderPlan(); toast('✅ Guardado');
+}
+
+function borrarCelda() {
+  if (!celdaCtx) return;
+  delete planData[celdaCtx.ti + '_' + celdaCtx.key];
+  save(); cerrarModal('modal-celda'); renderPlan(); toast('🗑 Día limpiado');
+}
+
+// ══════════════════════════════════════════
+// ADMINISTRACIÓN
+// ══════════════════════════════════════════
+var _dragSrc = null;
+
+function renderAdminTec() {
+  var q = document.getElementById('tec-buscar').value.toLowerCase();
+  var lista = q
+    ? TECNICOS.filter(function(t) {
+        return t.nombre.toLowerCase().indexOf(q) >= 0 || (t.zona||'').toLowerCase().indexOf(q) >= 0;
+      })
+    : TECNICOS.slice();
+  var activos = TECNICOS.filter(tecActivo).length;
+  document.getElementById('tec-count').textContent = activos + ' activos / ' + TECNICOS.length + ' total';
+  var el = document.getElementById('tec-list');
+  el.innerHTML = '';
+  if (!lista.length) {
+    el.innerHTML = '<div style="padding:20px;text-align:center;color:#9ca3af;font-size:13px">Sin resultados</div>';
+    return;
+  }
+  lista.forEach(function(t) {
+    var activo = tecActivo(t);
+    var div = document.createElement('div');
+    div.className = 'admin-item' + (activo ? '' : ' inactivo');
+    div.dataset.nombre = t.nombre;
+
+    if (!q) {
+      div.draggable = true;
+      var handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.textContent = '\u2195';
+      handle.title = 'Arrastrar para reordenar';
+      div.appendChild(handle);
+    }
+
+    var info = document.createElement('div');
+    info.style.flex = '1';
+    info.innerHTML = '<div class="iname">' + t.nombre + '</div>' +
+      (t.zona ? '<span class="zona-badge">' + t.zona + '</span>' : '');
+    div.appendChild(info);
+
+    var btnT = document.createElement('button');
+    btnT.className = 'tbtn ' + (activo ? 'on' : 'off');
+    btnT.textContent = activo ? '\u2713 Activo' : '\u2717 Baja';
+    btnT.addEventListener('click', function() { toggleTecnico(t.nombre); });
+
+    var btnD = document.createElement('button');
+    btnD.className = 'btn btn-danger btn-sm';
+    btnD.textContent = '\ud83d\uddd1';
+    btnD.addEventListener('click', function() { deleteTecnico(t.nombre); });
+
+    div.appendChild(btnT);
+    div.appendChild(btnD);
+    el.appendChild(div);
+  });
+
+  if (!q) {
+    el.querySelectorAll('.admin-item[draggable]').forEach(function(item) {
+      item.addEventListener('dragstart', function(e) {
+        _dragSrc = this;
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      item.addEventListener('dragend', function() {
+        this.classList.remove('dragging');
+        el.querySelectorAll('.admin-item').forEach(function(i) { i.classList.remove('drag-over'); });
+      });
+      item.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        el.querySelectorAll('.admin-item').forEach(function(i) { i.classList.remove('drag-over'); });
+        if (this !== _dragSrc) this.classList.add('drag-over');
+      });
+      item.addEventListener('drop', function(e) {
+        e.preventDefault();
+        if (!_dragSrc || _dragSrc === this) return;
+        var fromNombre = _dragSrc.dataset.nombre;
+        var toNombre   = this.dataset.nombre;
+        var fromIdx = TECNICOS.findIndex(function(t) { return t.nombre === fromNombre; });
+        var toIdx   = TECNICOS.findIndex(function(t) { return t.nombre === toNombre; });
+        if (fromIdx < 0 || toIdx < 0) return;
+        var moved = TECNICOS.splice(fromIdx, 1)[0];
+        TECNICOS.splice(toIdx, 0, moved);
+        save();
+        renderAdminTec();
+        renderTabla();
+        toast('\u2705 Orden guardado');
+      });
+    });
+  }
+}
+
+function toggleTecnico(nombre) {
+  var t = TECNICOS.find(function(x) { return x.nombre === nombre; });
+  if (!t) return;
+  t.activo = !tecActivo(t);
+  save(); saveTecnicoSP(t).catch(function(){}); renderAdminTec(); initFiltros();
+  toast(t.activo ? '✅ Técnico activado' : '⛔ Técnico dado de baja');
+}
+
+function deleteTecnico(nombre) {
+  if (!confirm('¿Eliminar definitivamente a ' + nombre + '?')) return;
+  TECNICOS = TECNICOS.filter(function(x) { return x.nombre !== nombre; });
+  save(); renderAdminTec(); initFiltros(); toast('🗑 Técnico eliminado');
+}
+
+function addTecnico() {
+  var nombre = document.getElementById('new-tec-nombre').value.trim();
+  var zona = document.getElementById('new-tec-zona').value;
+  if (!nombre) { alert('Introduce el nombre del técnico.'); return; }
+  if (TECNICOS.find(function(t) { return t.nombre.toLowerCase() === nombre.toLowerCase(); })) {
+    alert('Ya existe un técnico con ese nombre.'); return;
+  }
+  var _nt={nombre:nombre,zona:zona,activo:true}; TECNICOS.push(_nt); save(); saveTecnicoSP(_nt).catch(function(){});
+  document.getElementById('new-tec-nombre').value=''; document.getElementById('new-tec-zona').value='';
+  renderAdminTec(); initFiltros(); toast('✅ Técnico añadido');
+}
+
+function renderAdminEst() {
+  var q = document.getElementById('est-buscar').value.toLowerCase();
+  var lista = ESTACIONES.filter(function(e) {
+    return !q || estNombre(e).toLowerCase().indexOf(q) >= 0;
+  });
+  var activas = ESTACIONES.filter(estActiva).length;
+  document.getElementById('est-count').textContent = activas + ' activas / ' + ESTACIONES.length + ' total';
+  var el = document.getElementById('est-list');
+  el.innerHTML = '';
+  if (!lista.length) {
+    el.innerHTML = '<div style="padding:20px;text-align:center;color:#9ca3af;font-size:13px">Sin resultados</div>';
+    return;
+  }
+  lista.forEach(function(e) {
+    var nombre = estNombre(e);
+    var activa = estActiva(e);
+    var div = document.createElement('div');
+    div.className = 'admin-item' + (activa ? '' : ' inactivo');
+    div.innerHTML = '<div class="iname" style="flex:1">' + nombre + '</div>';
+    var btnT = document.createElement('button');
+    btnT.className = 'tbtn ' + (activa ? 'on' : 'off');
+    btnT.textContent = activa ? '✓ Activa' : '✗ Baja';
+    btnT.addEventListener('click', function() { toggleEstacion(nombre); });
+    var btnD = document.createElement('button');
+    btnD.className = 'btn btn-danger btn-sm';
+    btnD.textContent = '🗑';
+    btnD.addEventListener('click', function() { deleteEstacion(nombre); });
+    div.appendChild(btnT);
+    div.appendChild(btnD);
+    el.appendChild(div);
+  });
+}
+
+function toggleEstacion(nombre) {
+  var i = ESTACIONES.findIndex(function(e) { return estNombre(e) === nombre; });
+  if (i < 0) return;
+  if (typeof ESTACIONES[i] === 'string') ESTACIONES[i] = { nombre: nombre, activa: false };
+  else ESTACIONES[i].activa = !estActiva(ESTACIONES[i]);
+  save(); saveEstacionSP(ESTACIONES[i]).catch(function(){}); renderAdminEst();
+  toast(estActiva(ESTACIONES[i]) ? '✅ Estación activada' : '⛔ Estación dada de baja');
+}
+
+function deleteEstacion(nombre) {
+  if (!confirm('¿Eliminar la estación: ' + nombre + '?')) return;
+  ESTACIONES = ESTACIONES.filter(function(e) { return estNombre(e) !== nombre; });
+  save(); renderAdminEst(); toast('🗑 Estación eliminada');
+}
+
+function addEstacion() {
+  var nombre = document.getElementById('new-est-nombre').value.trim();
+  if (!nombre) { alert('Introduce el nombre de la estación.'); return; }
+  if (ESTACIONES.find(function(e) { return estNombre(e).toLowerCase() === nombre.toLowerCase(); })) {
+    alert('Ya existe esa estación.'); return;
+  }
+  var _ne={nombre:nombre,activa:true}; ESTACIONES.push(_ne); save(); saveEstacionSP(_ne).catch(function(){});
+  document.getElementById('new-est-nombre').value='';
+  renderAdminEst(); toast('✅ Estación añadida');
+}
+
+// ══════════════════════════════════════════
+// CERRAR MODALES
+// ══════════════════════════════════════════
+function cerrarModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ══════════════════════════════════════════
+// EVENTOS — todos con addEventListener
+// ══════════════════════════════════════════
+document.getElementById('btn-nueva-tarea').addEventListener('click', function() { abrirModalTarea(null); });
+document.getElementById('msel-tec-btn').addEventListener('click', function(e) { e.stopPropagation(); toggleMsel('tec'); });
+document.getElementById('msel-est-btn').addEventListener('click', function(e) { e.stopPropagation(); toggleMsel('est'); });
+document.getElementById('btn-csv').addEventListener('click', exportarCSV);
+document.getElementById('btn-cancel-tarea').addEventListener('click', function() { cerrarModal('modal-tarea'); });
+document.getElementById('btn-save-tarea').addEventListener('click', guardarTarea);
+document.getElementById('btn-cancel-celda').addEventListener('click', function() { cerrarModal('modal-celda'); });
+document.getElementById('btn-save-celda').addEventListener('click', guardarCelda);
+document.getElementById('btn-limpiar-dia').addEventListener('click', borrarCelda);
+document.getElementById('btn-prev').addEventListener('click', function() { semanaOffset--; renderPlan(); });
+document.getElementById('btn-next').addEventListener('click', function() { semanaOffset++; renderPlan(); });
+document.getElementById('btn-hoy').addEventListener('click', function() { semanaOffset = 0; renderPlan(); });
+document.getElementById('btn-add-tec').addEventListener('click', addTecnico);
+document.getElementById('btn-add-est').addEventListener('click', addEstacion);
+document.getElementById('c-tipo').addEventListener('change', toggleCeldaFields);
+document.getElementById('f-tarea').addEventListener('input', function() { buildAC(this.value, 'ac-tarea', 'f-tarea'); });
+// autocomplete de slots se inicializa en renderSlots()
+
+// Cerrar modal al clic en fondo
+document.querySelectorAll('.modal-bg').forEach(function(bg) {
+  bg.addEventListener('click', function(e) {
+    if (e.target === bg) bg.classList.remove('open');
+  });
+});
+
+// ══════════════════════════════════════════
+// ARRANQUE
+// ══════════════════════════════════════════
+initDatos(); // carga SP luego llama initFiltros + renderTabla
+</script>
+</body>
+</html>
